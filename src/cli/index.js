@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+
+import { Command } from "commander";
+import { runDoctor } from "./commands/doctor.js";
+import { runDbMigrate } from "./commands/db-migrate.js";
+import { createLogger } from "../shared/logger.js";
+
+const logger = createLogger({ name: "cli" });
+
+function notImplemented(commandName) {
+  return async () => {
+    logger.warn(`${commandName} is not implemented yet.`);
+    process.exitCode = 1;
+  };
+}
+
+const program = new Command();
+
+program
+  .name("fringe-archivist")
+  .description("Discord project archaeology pipeline")
+  .showHelpAfterError();
+
+program.command("doctor").description("Validate local configuration and environment").action(runDoctor);
+
+program
+  .command("db:migrate")
+  .description("Apply pending SQLite migrations")
+  .action(runDbMigrate);
+
+program
+  .command("sync:guild")
+  .description("Sync guild metadata and message history")
+  .action(notImplemented("sync:guild"));
+
+program
+  .command("sync:channel")
+  .description("Sync a specific channel")
+  .requiredOption("--channel <id>", "Discord channel id")
+  .action(notImplemented("sync:channel"));
+
+program
+  .command("analyze:build-units")
+  .description("Build analysis units from normalized Discord content")
+  .action(notImplemented("analyze:build-units"));
+
+program
+  .command("analyze:rank")
+  .description("Rank analysis units for project likelihood")
+  .action(notImplemented("analyze:rank"));
+
+program
+  .command("analyze:extract")
+  .description("Extract structured project candidates")
+  .action(notImplemented("analyze:extract"));
+
+program
+  .command("analyze:dedupe")
+  .description("Generate merge suggestions and canonicalization candidates")
+  .action(notImplemented("analyze:dedupe"));
+
+program
+  .command("export:markdown")
+  .description("Export review artifacts as Markdown and JSON")
+  .action(notImplemented("export:markdown"));
+
+program
+  .command("export:notion")
+  .description("Export approved project records to Notion")
+  .action(notImplemented("export:notion"));
+
+program
+  .command("review:list")
+  .description("List the current review queue")
+  .action(notImplemented("review:list"));
+
+program
+  .command("review:approve")
+  .description("Approve a project candidate")
+  .requiredOption("--project <id>", "Project candidate id")
+  .action(notImplemented("review:approve"));
+
+program
+  .command("review:reject")
+  .description("Reject a project candidate")
+  .requiredOption("--project <id>", "Project candidate id")
+  .action(notImplemented("review:reject"));
+
+program.parseAsync(process.argv).catch((error) => {
+  logger.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

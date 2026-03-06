@@ -1,0 +1,7 @@
+node_modules/
+.npm-cache/
+.env
+.env.local
+var/
+coverage/
+dist/

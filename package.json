@@ -1,0 +1,28 @@
+{
+  "name": "fringe-archivist",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Discord project archaeology pipeline with strong provenance and reviewable outputs.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "fringe-archivist": "./src/cli/index.js"
+  },
+  "scripts": {
+    "doctor": "node ./src/cli/index.js doctor",
+    "db:migrate": "node ./src/cli/index.js db:migrate",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.2.0",
+    "commander": "^14.0.1",
+    "discord.js": "^14.23.2",
+    "dotenv": "^17.2.3",
+    "zod": "^4.1.11"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}
