@@ -7,6 +7,7 @@ import { runSyncGuild } from "./commands/sync-guild.js";
 import { runSyncChannel } from "./commands/sync-channel.js";
 import { runAnalyzeBuildUnits } from "./commands/analyze-build-units.js";
 import { runAnalyzeRank } from "./commands/analyze-rank.js";
+import { runAnalyzeExtract } from "./commands/analyze-extract.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
@@ -56,7 +57,7 @@ program
 program
   .command("analyze:extract")
   .description("Extract structured project candidates")
-  .action(notImplemented("analyze:extract"));
+  .action(runAnalyzeExtract);
 
 program
   .command("analyze:dedupe")
