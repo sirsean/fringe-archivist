@@ -8,6 +8,7 @@ import { runSyncChannel } from "./commands/sync-channel.js";
 import { runAnalyzeBuildUnits } from "./commands/analyze-build-units.js";
 import { runAnalyzeRank } from "./commands/analyze-rank.js";
 import { runAnalyzeExtract } from "./commands/analyze-extract.js";
+import { runExportMarkdown } from "./commands/export-markdown.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
@@ -67,7 +68,7 @@ program
 program
   .command("export:markdown")
   .description("Export review artifacts as Markdown and JSON")
-  .action(notImplemented("export:markdown"));
+  .action(runExportMarkdown);
 
 program
   .command("export:notion")
