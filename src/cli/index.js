@@ -9,6 +9,9 @@ import { runAnalyzeBuildUnits } from "./commands/analyze-build-units.js";
 import { runAnalyzeRank } from "./commands/analyze-rank.js";
 import { runAnalyzeExtract } from "./commands/analyze-extract.js";
 import { runExportMarkdown } from "./commands/export-markdown.js";
+import { runReviewList } from "./commands/review-list.js";
+import { runReviewApprove } from "./commands/review-approve.js";
+import { runReviewReject } from "./commands/review-reject.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
@@ -78,19 +81,19 @@ program
 program
   .command("review:list")
   .description("List the current review queue")
-  .action(notImplemented("review:list"));
+  .action(runReviewList);
 
 program
   .command("review:approve")
   .description("Approve a project candidate")
   .requiredOption("--project <id>", "Project candidate id")
-  .action(notImplemented("review:approve"));
+  .action(runReviewApprove);
 
 program
   .command("review:reject")
   .description("Reject a project candidate")
   .requiredOption("--project <id>", "Project candidate id")
-  .action(notImplemented("review:reject"));
+  .action(runReviewReject);
 
 program.parseAsync(process.argv).catch((error) => {
   logger.error(error instanceof Error ? error.message : String(error));

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { renderProjectMarkdown } from "./render-project.js";
+import { buildMergeSuggestions, buildProjectsCsv } from "./review-artifact-data.js";
 
 function slugify(value) {
   return value
@@ -8,6 +9,21 @@ function slugify(value) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
+}
+
+function uniqueProjectFileName(project, usedNames) {
+  const base = slugify(project.canonicalName || project.id) || "project";
+  let candidate = `${base}.md`;
+
+  if (!usedNames.has(candidate)) {
+    usedNames.add(candidate);
+    return candidate;
+  }
+
+  const suffix = slugify(project.id).slice(-24) || "candidate";
+  candidate = `${base}-${suffix}.md`;
+  usedNames.add(candidate);
+  return candidate;
 }
 
 function ensureDir(dirPath) {
@@ -50,18 +66,23 @@ export function writeReviewArtifacts(projects, outputDir) {
       evidenceCount: project.evidence.length,
       sourceCount: project.sourceUnits.length
     }));
+  const mergeSuggestions = buildMergeSuggestions(projects);
+  const csv = buildProjectsCsv(projects);
+  const usedNames = new Set();
 
   fs.writeFileSync(path.join(outputDir, "projects.json"), `${JSON.stringify(projectsJson, null, 2)}\n`);
   fs.writeFileSync(path.join(outputDir, "review_queue.json"), `${JSON.stringify(reviewQueue, null, 2)}\n`);
-  fs.writeFileSync(path.join(outputDir, "merge_suggestions.json"), "[]\n");
+  fs.writeFileSync(path.join(outputDir, "merge_suggestions.json"), `${JSON.stringify(mergeSuggestions, null, 2)}\n`);
+  fs.writeFileSync(path.join(outputDir, "projects.csv"), csv);
 
   for (const project of projects) {
-    const fileName = `${slugify(project.canonicalName || project.id)}.md`;
+    const fileName = uniqueProjectFileName(project, usedNames);
     fs.writeFileSync(path.join(projectsDir, fileName), renderProjectMarkdown(project));
   }
 
   return {
     outputDir,
-    projectsWritten: projects.length
+    projectsWritten: projects.length,
+    mergeSuggestionsWritten: mergeSuggestions.length
   };
 }

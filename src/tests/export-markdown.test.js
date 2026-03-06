@@ -64,23 +64,70 @@ describe("writeReviewArtifacts", () => {
             }
           ],
           notes: "Discussion is currently bounded to a single day."
+        },
+        {
+          id: "candidate:thread:thread-2",
+          canonicalName: "Launch Week",
+          summary: "Another reference to Launch Week.",
+          confidence: 0.71,
+          status: "pending",
+          firstSeenAt: "2026-03-08T00:00:00.000Z",
+          lastSeenAt: "2026-03-08T04:00:00.000Z",
+          categories: ["marketing"],
+          people: ["Alice", "Cara"],
+          alternateNames: [],
+          timelineEvents: [],
+          sourceUnitIds: ["thread:thread-2"],
+          sourceUnits: [
+            {
+              id: "thread:thread-2",
+              unitType: "thread",
+              channelName: "projects",
+              threadName: "launch-week-followup",
+              startTime: "2026-03-08T00:00:00.000Z",
+              endTime: "2026-03-08T04:00:00.000Z"
+            }
+          ],
+          evidence: [],
+          links: [
+            {
+              url: "https://example.com",
+              role: "website"
+            }
+          ],
+          notes: null
         }
       ],
       tempDir
     );
 
-    expect(result.projectsWritten).toBe(1);
+    expect(result.projectsWritten).toBe(2);
+    expect(result.mergeSuggestionsWritten).toBe(1);
     expect(fs.existsSync(path.join(tempDir, "projects.json"))).toBe(true);
     expect(fs.existsSync(path.join(tempDir, "review_queue.json"))).toBe(true);
     expect(fs.existsSync(path.join(tempDir, "merge_suggestions.json"))).toBe(true);
+    expect(fs.existsSync(path.join(tempDir, "projects.csv"))).toBe(true);
     expect(fs.existsSync(path.join(tempDir, "projects", "launch-week.md"))).toBe(true);
+    expect(fs.readdirSync(path.join(tempDir, "projects")).filter((file) => file.endsWith(".md"))).toHaveLength(2);
 
     const markdown = fs.readFileSync(path.join(tempDir, "projects", "launch-week.md"), "utf8");
     expect(markdown).toContain("# Launch Week");
     expect(markdown).toContain("## Evidence Excerpts");
 
     const reviewQueue = JSON.parse(fs.readFileSync(path.join(tempDir, "review_queue.json"), "utf8"));
-    expect(reviewQueue).toHaveLength(1);
+    expect(reviewQueue).toHaveLength(2);
     expect(reviewQueue[0].canonicalName).toBe("Launch Week");
+
+    const mergeSuggestions = JSON.parse(
+      fs.readFileSync(path.join(tempDir, "merge_suggestions.json"), "utf8")
+    );
+    expect(mergeSuggestions).toHaveLength(1);
+    expect(mergeSuggestions[0].reasons).toEqual(
+      expect.arrayContaining(["exact_normalized_title_match", "shared_urls", "shared_people"])
+    );
+
+    const csv = fs.readFileSync(path.join(tempDir, "projects.csv"), "utf8");
+    expect(csv).toContain("id,name,status,confidence");
+    expect(csv).toContain("candidate:thread:thread-1,Launch Week,pending,0.82");
   });
 });
