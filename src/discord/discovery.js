@@ -70,7 +70,56 @@ function toThreadRecord(thread) {
   };
 }
 
-export async function fetchGuildDiscoverySnapshot({ client, guildId, logger }) {
+function isMessageSyncableChannel(channel) {
+  return channel?.isTextBased?.() && !channel.isDMBased() && typeof channel.messages?.fetch === "function";
+}
+
+function compareByName(left, right) {
+  return left.name.localeCompare(right.name);
+}
+
+function buildChannelScopes(channels) {
+  return channels
+    .filter((channel) => !channel.isThread?.() && isMessageSyncableChannel(channel))
+    .sort((left, right) => {
+      const leftPosition = left.rawPosition ?? 0;
+      const rightPosition = right.rawPosition ?? 0;
+
+      if (leftPosition !== rightPosition) {
+        return leftPosition - rightPosition;
+      }
+
+      return compareByName(left, right);
+    })
+    .map((channel) => ({
+      scopeType: "channel",
+      scopeId: channel.id,
+      channelId: channel.id,
+      threadId: null,
+      channel
+    }));
+}
+
+function buildThreadScopes(threads) {
+  return threads
+    .filter((thread) => isMessageSyncableChannel(thread) && Boolean(thread.parentId))
+    .sort((left, right) => {
+      if (left.parentId !== right.parentId) {
+        return left.parentId.localeCompare(right.parentId);
+      }
+
+      return compareByName(left, right);
+    })
+    .map((thread) => ({
+      scopeType: "thread",
+      scopeId: thread.id,
+      channelId: thread.parentId,
+      threadId: thread.id,
+      channel: thread
+    }));
+}
+
+export async function discoverGuild({ client, guildId, logger }) {
   const guild = await client.guilds.fetch(guildId);
   const fetchedChannels = await guild.channels.fetch();
   const channels = [...fetchedChannels.values()].filter(Boolean);
@@ -93,10 +142,16 @@ export async function fetchGuildDiscoverySnapshot({ client, guildId, logger }) {
   logger.info(`fetched ${threadMap.size} threads from guild ${guild.id}`);
 
   return {
-    guild: toGuildRecord(guild),
-    channels: channels.map(toChannelRecord),
-    threads: [...threadMap.values()]
-      .filter((thread) => Boolean(thread.parentId))
-      .map(toThreadRecord)
+    snapshot: {
+      guild: toGuildRecord(guild),
+      channels: channels.map(toChannelRecord),
+      threads: [...threadMap.values()]
+        .filter((thread) => Boolean(thread.parentId))
+        .map(toThreadRecord)
+    },
+    messageScopes: [
+      ...buildChannelScopes(channels),
+      ...buildThreadScopes([...threadMap.values()])
+    ]
   };
 }

@@ -1,3 +1,5 @@
+import { upsertSyncState } from "./sync-state-store.js";
+
 function upsertGuild(db, guild) {
   db.prepare(`
     INSERT INTO guilds (id, name, fetched_at)
@@ -90,30 +92,6 @@ function upsertThreads(db, threads) {
   }
 }
 
-function upsertGuildSyncState(db, guildId, syncedAt) {
-  db.prepare(`
-    INSERT INTO sync_state (
-      scope_type,
-      scope_id,
-      oldest_message_fetched,
-      newest_message_fetched,
-      last_success_at,
-      status
-    )
-    VALUES (
-      'guild',
-      ?,
-      NULL,
-      NULL,
-      ?,
-      'metadata_synced'
-    )
-    ON CONFLICT(scope_type, scope_id) DO UPDATE SET
-      last_success_at = excluded.last_success_at,
-      status = excluded.status
-  `).run(guildId, syncedAt);
-}
-
 export function persistGuildDiscoverySnapshot(db, snapshot) {
   const syncedAt = new Date().toISOString();
 
@@ -130,7 +108,12 @@ export function persistGuildDiscoverySnapshot(db, snapshot) {
       ...thread,
       lastSyncedAt: syncedAt
     })));
-    upsertGuildSyncState(db, snapshot.guild.id, syncedAt);
+    upsertSyncState(db, {
+      scopeType: "guild",
+      scopeId: snapshot.guild.id,
+      lastSuccessAt: syncedAt,
+      status: "metadata_synced"
+    });
   });
 
   persist();
