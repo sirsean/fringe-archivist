@@ -119,6 +119,34 @@ function buildThreadScopes(threads) {
     }));
 }
 
+function buildSingleChannelSnapshot(channel) {
+  return {
+    snapshot: {
+      guild: toGuildRecord(channel.guild),
+      channels: [toChannelRecord(channel)],
+      threads: []
+    },
+    messageScopes: buildChannelScopes([channel])
+  };
+}
+
+async function buildSingleThreadSnapshot(thread) {
+  const parentChannel = thread.parent ?? (await thread.guild.channels.fetch(thread.parentId));
+
+  if (!parentChannel) {
+    throw new Error(`Unable to resolve parent channel for thread ${thread.id}`);
+  }
+
+  return {
+    snapshot: {
+      guild: toGuildRecord(thread.guild),
+      channels: [toChannelRecord(parentChannel)],
+      threads: [toThreadRecord(thread)]
+    },
+    messageScopes: buildThreadScopes([thread])
+  };
+}
+
 export async function discoverGuild({ client, guildId, logger }) {
   const guild = await client.guilds.fetch(guildId);
   const fetchedChannels = await guild.channels.fetch();
@@ -154,4 +182,28 @@ export async function discoverGuild({ client, guildId, logger }) {
       ...buildThreadScopes([...threadMap.values()])
     ]
   };
+}
+
+export async function discoverSingleScope({ client, channelId, logger }) {
+  const channel = await client.channels.fetch(channelId);
+
+  if (!channel) {
+    throw new Error(`Channel ${channelId} was not found`);
+  }
+
+  if (!("guild" in channel) || !channel.guild) {
+    throw new Error(`Channel ${channelId} is not a guild channel`);
+  }
+
+  if (channel.isThread?.()) {
+    logger.info(`fetched thread ${channel.id} from guild ${channel.guild.id}`);
+    return buildSingleThreadSnapshot(channel);
+  }
+
+  if (!isMessageSyncableChannel(channel)) {
+    throw new Error(`Channel ${channelId} does not support message history sync`);
+  }
+
+  logger.info(`fetched channel ${channel.id} from guild ${channel.guild.id}`);
+  return buildSingleChannelSnapshot(channel);
 }

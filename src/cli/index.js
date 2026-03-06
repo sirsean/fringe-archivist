@@ -4,6 +4,8 @@ import { Command } from "commander";
 import { runDoctor } from "./commands/doctor.js";
 import { runDbMigrate } from "./commands/db-migrate.js";
 import { runSyncGuild } from "./commands/sync-guild.js";
+import { runSyncChannel } from "./commands/sync-channel.js";
+import { runAnalyzeBuildUnits } from "./commands/analyze-build-units.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
@@ -38,12 +40,12 @@ program
   .command("sync:channel")
   .description("Sync a specific channel")
   .requiredOption("--channel <id>", "Discord channel id")
-  .action(notImplemented("sync:channel"));
+  .action(runSyncChannel);
 
 program
   .command("analyze:build-units")
   .description("Build analysis units from normalized Discord content")
-  .action(notImplemented("analyze:build-units"));
+  .action(runAnalyzeBuildUnits);
 
 program
   .command("analyze:rank")
