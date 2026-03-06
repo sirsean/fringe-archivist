@@ -3,6 +3,7 @@
 import { Command } from "commander";
 import { runDoctor } from "./commands/doctor.js";
 import { runDbMigrate } from "./commands/db-migrate.js";
+import { runSyncGuild } from "./commands/sync-guild.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
@@ -31,7 +32,7 @@ program
 program
   .command("sync:guild")
   .description("Sync guild metadata and message history")
-  .action(notImplemented("sync:guild"));
+  .action(runSyncGuild);
 
 program
   .command("sync:channel")

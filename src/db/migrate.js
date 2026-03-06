@@ -14,9 +14,7 @@ function getMigrationFiles() {
     .sort();
 }
 
-export function runMigrations(databaseUrl) {
-  const db = openDatabase(databaseUrl);
-
+export function applyMigrations(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,6 +37,15 @@ export function runMigrations(databaseUrl) {
     applyMigration(fileName);
   }
 
-  db.close();
   return pending;
+}
+
+export function runMigrations(databaseUrl) {
+  const db = openDatabase(databaseUrl);
+
+  try {
+    return applyMigrations(db);
+  } finally {
+    db.close();
+  }
 }
