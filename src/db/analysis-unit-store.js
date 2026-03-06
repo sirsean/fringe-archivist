@@ -11,6 +11,18 @@ export function replaceAnalysisUnits(db, units) {
         start_time,
         end_time,
         message_count,
+        author_count,
+        link_count,
+        attachment_count,
+        reaction_score,
+        days_spanned,
+        has_embeds,
+        bot_message_count,
+        keyword_hits,
+        negative_keyword_hits,
+        top_terms_json,
+        representative_message_ids_json,
+        eligible_for_extraction,
         heuristic_score,
         embedding_status,
         extraction_status
@@ -25,6 +37,18 @@ export function replaceAnalysisUnits(db, units) {
         @startTime,
         @endTime,
         @messageCount,
+        @authorCount,
+        @linkCount,
+        @attachmentCount,
+        @reactionScore,
+        @daysSpanned,
+        @hasEmbeds,
+        @botMessageCount,
+        @keywordHits,
+        @negativeKeywordHits,
+        @topTermsJson,
+        @representativeMessageIdsJson,
+        0,
         0,
         'pending',
         'pending'
@@ -38,6 +62,18 @@ export function replaceAnalysisUnits(db, units) {
         start_time = excluded.start_time,
         end_time = excluded.end_time,
         message_count = excluded.message_count,
+        author_count = excluded.author_count,
+        link_count = excluded.link_count,
+        attachment_count = excluded.attachment_count,
+        reaction_score = excluded.reaction_score,
+        days_spanned = excluded.days_spanned,
+        has_embeds = excluded.has_embeds,
+        bot_message_count = excluded.bot_message_count,
+        keyword_hits = excluded.keyword_hits,
+        negative_keyword_hits = excluded.negative_keyword_hits,
+        top_terms_json = excluded.top_terms_json,
+        representative_message_ids_json = excluded.representative_message_ids_json,
+        eligible_for_extraction = 0,
         heuristic_score = 0,
         embedding_status = 'pending',
         extraction_status = 'pending'
@@ -54,7 +90,10 @@ export function replaceAnalysisUnits(db, units) {
     `);
 
     for (const unit of units) {
-      upsertStatement.run(unit);
+      upsertStatement.run({
+        ...unit,
+        hasEmbeds: unit.hasEmbeds ? 1 : 0
+      });
     }
 
     deleteStaleStatement.run(...units.map((unit) => unit.id));

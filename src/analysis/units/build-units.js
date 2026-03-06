@@ -1,14 +1,205 @@
 const MAX_WINDOW_MESSAGES = 100;
 const MAX_WINDOW_DURATION_MS = 24 * 60 * 60 * 1000;
 const MAX_WINDOW_GAP_MS = 6 * 60 * 60 * 1000;
+const TOP_TERMS_LIMIT = 5;
+const REPRESENTATIVE_MESSAGES_LIMIT = 3;
+const TOKEN_PATTERN = /\b[a-z0-9][a-z0-9'-]{2,}\b/g;
+
+const STOP_WORDS = new Set([
+  "about",
+  "after",
+  "again",
+  "all",
+  "also",
+  "and",
+  "any",
+  "are",
+  "back",
+  "been",
+  "before",
+  "being",
+  "both",
+  "but",
+  "can",
+  "channel",
+  "discord",
+  "for",
+  "from",
+  "get",
+  "got",
+  "had",
+  "has",
+  "have",
+  "here",
+  "how",
+  "into",
+  "just",
+  "like",
+  "lol",
+  "maybe",
+  "more",
+  "need",
+  "not",
+  "now",
+  "our",
+  "out",
+  "really",
+  "server",
+  "some",
+  "that",
+  "the",
+  "their",
+  "them",
+  "there",
+  "they",
+  "this",
+  "those",
+  "thread",
+  "today",
+  "tomorrow",
+  "very",
+  "was",
+  "were",
+  "what",
+  "when",
+  "with",
+  "would",
+  "yeah",
+  "yesterday",
+  "you",
+  "your"
+]);
+
+const POSITIVE_KEYWORDS = [
+  "announce",
+  "announcing",
+  "campaign",
+  "contest",
+  "demo",
+  "event",
+  "giveaway",
+  "launch",
+  "merch",
+  "newsletter",
+  "partnership",
+  "poster",
+  "press",
+  "prototype",
+  "release",
+  "screening",
+  "ship",
+  "shipping",
+  "showcase",
+  "teaser",
+  "trailer",
+  "website"
+];
+
+const NEGATIVE_KEYWORDS = [
+  "bug",
+  "error",
+  "fix",
+  "help",
+  "issue",
+  "lol",
+  "meme",
+  "oops",
+  "support",
+  "troubleshoot"
+];
 
 function toTimestamp(value) {
   return new Date(value).getTime();
 }
 
+function countDistinctDays(messages) {
+  return new Set(messages.map((message) => message.timestamp.slice(0, 10))).size;
+}
+
+function countKeywordHits(messages, keywords) {
+  let hits = 0;
+
+  for (const message of messages) {
+    const lower = message.contentNormalized.toLowerCase();
+
+    for (const keyword of keywords) {
+      if (lower.includes(keyword)) {
+        hits += 1;
+      }
+    }
+  }
+
+  return hits;
+}
+
+function buildTopTerms(messages) {
+  const counts = new Map();
+
+  for (const message of messages) {
+    const matches = message.contentNormalized.toLowerCase().match(TOKEN_PATTERN) ?? [];
+
+    for (const token of matches) {
+      if (STOP_WORDS.has(token) || token.startsWith("http")) {
+        continue;
+      }
+
+      counts.set(token, (counts.get(token) ?? 0) + 1);
+    }
+  }
+
+  return [...counts.entries()]
+    .filter(([, count]) => count > 1)
+    .sort((left, right) => {
+      if (right[1] !== left[1]) {
+        return right[1] - left[1];
+      }
+
+      return left[0].localeCompare(right[0]);
+    })
+    .slice(0, TOP_TERMS_LIMIT)
+    .map(([term, count]) => ({ term, count }));
+}
+
+function scoreRepresentativeMessage(message) {
+  const keywordHits = countKeywordHits([message], POSITIVE_KEYWORDS);
+
+  return (
+    message.reactionCount * 2 +
+    message.attachmentCount * 3 +
+    message.linkCount * 2 +
+    (message.hasEmbed ? 2 : 0) +
+    Math.min(keywordHits, 3) * 2 +
+    Math.min(Math.floor(message.contentNormalized.length / 120), 2)
+  );
+}
+
+function buildRepresentativeMessageIds(messages) {
+  return [...messages]
+    .sort((left, right) => {
+      const scoreDelta = scoreRepresentativeMessage(right) - scoreRepresentativeMessage(left);
+
+      if (scoreDelta !== 0) {
+        return scoreDelta;
+      }
+
+      const timeDelta = toTimestamp(left.timestamp) - toTimestamp(right.timestamp);
+
+      if (timeDelta !== 0) {
+        return timeDelta;
+      }
+
+      return left.id.localeCompare(right.id);
+    })
+    .slice(0, REPRESENTATIVE_MESSAGES_LIMIT)
+    .map((message) => message.id);
+}
+
 function finalizeUnit(unitType, messages) {
   const first = messages[0];
   const last = messages[messages.length - 1];
+  const authorIds = new Set(messages.map((message) => message.authorId).filter(Boolean));
+  const topTerms = buildTopTerms(messages);
+  const representativeMessageIds = buildRepresentativeMessageIds(messages);
 
   return {
     id:
@@ -22,7 +213,18 @@ function finalizeUnit(unitType, messages) {
     endMessageId: last.id,
     startTime: first.timestamp,
     endTime: last.timestamp,
-    messageCount: messages.length
+    messageCount: messages.length,
+    authorCount: authorIds.size,
+    linkCount: messages.reduce((total, message) => total + message.linkCount, 0),
+    attachmentCount: messages.reduce((total, message) => total + message.attachmentCount, 0),
+    reactionScore: messages.reduce((total, message) => total + message.reactionCount, 0),
+    daysSpanned: countDistinctDays(messages),
+    hasEmbeds: messages.some((message) => message.hasEmbed),
+    botMessageCount: messages.filter((message) => message.authorBot).length,
+    keywordHits: countKeywordHits(messages, POSITIVE_KEYWORDS),
+    negativeKeywordHits: countKeywordHits(messages, NEGATIVE_KEYWORDS),
+    topTermsJson: JSON.stringify(topTerms),
+    representativeMessageIdsJson: JSON.stringify(representativeMessageIds)
   };
 }
 
@@ -93,11 +295,19 @@ function loadThreadMessages(db) {
   return db
     .prepare(`
       SELECT
-        id,
-        channel_id AS channelId,
-        thread_id AS threadId,
-        timestamp
+        messages.id AS id,
+        messages.channel_id AS channelId,
+        messages.thread_id AS threadId,
+        messages.author_id AS authorId,
+        messages.timestamp AS timestamp,
+        messages.content_normalized AS contentNormalized,
+        messages.reaction_count AS reactionCount,
+        messages.attachment_count AS attachmentCount,
+        messages.link_count AS linkCount,
+        messages.has_embed AS hasEmbed,
+        COALESCE(authors.bot, 0) AS authorBot
       FROM messages
+      LEFT JOIN authors ON authors.id = messages.author_id
       WHERE thread_id IS NOT NULL
       ORDER BY thread_id, timestamp, id
     `)
@@ -108,11 +318,19 @@ function loadChannelMessages(db) {
   return db
     .prepare(`
       SELECT
-        id,
-        channel_id AS channelId,
-        thread_id AS threadId,
-        timestamp
+        messages.id AS id,
+        messages.channel_id AS channelId,
+        messages.thread_id AS threadId,
+        messages.author_id AS authorId,
+        messages.timestamp AS timestamp,
+        messages.content_normalized AS contentNormalized,
+        messages.reaction_count AS reactionCount,
+        messages.attachment_count AS attachmentCount,
+        messages.link_count AS linkCount,
+        messages.has_embed AS hasEmbed,
+        COALESCE(authors.bot, 0) AS authorBot
       FROM messages
+      LEFT JOIN authors ON authors.id = messages.author_id
       WHERE thread_id IS NULL
       ORDER BY channel_id, timestamp, id
     `)

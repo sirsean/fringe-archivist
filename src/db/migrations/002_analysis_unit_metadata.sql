@@ -1,0 +1,12 @@
+ALTER TABLE analysis_units ADD COLUMN author_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN link_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN attachment_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN reaction_score INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN days_spanned INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE analysis_units ADD COLUMN has_embeds INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN bot_message_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN keyword_hits INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN negative_keyword_hits INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE analysis_units ADD COLUMN top_terms_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE analysis_units ADD COLUMN representative_message_ids_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE analysis_units ADD COLUMN eligible_for_extraction INTEGER NOT NULL DEFAULT 0;

@@ -6,6 +6,7 @@ import { runDbMigrate } from "./commands/db-migrate.js";
 import { runSyncGuild } from "./commands/sync-guild.js";
 import { runSyncChannel } from "./commands/sync-channel.js";
 import { runAnalyzeBuildUnits } from "./commands/analyze-build-units.js";
+import { runAnalyzeRank } from "./commands/analyze-rank.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
@@ -50,7 +51,7 @@ program
 program
   .command("analyze:rank")
   .description("Rank analysis units for project likelihood")
-  .action(notImplemented("analyze:rank"));
+  .action(runAnalyzeRank);
 
 program
   .command("analyze:extract")
