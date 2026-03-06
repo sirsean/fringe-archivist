@@ -1,5 +1,6 @@
 export function listProjectCandidates(db, options = {}) {
   const status = options.status ?? "pending";
+  const whereClause = status === "all" ? "" : "WHERE status = ?";
 
   return db
     .prepare(`
@@ -11,12 +12,14 @@ export function listProjectCandidates(db, options = {}) {
         first_seen_at AS firstSeenAt,
         last_seen_at AS lastSeenAt,
         categories_json AS categoriesJson,
-        people_json AS peopleJson
+        people_json AS peopleJson,
+        review_notes AS reviewNotes,
+        reviewed_at AS reviewedAt
       FROM project_candidates
-      WHERE status = ?
+      ${whereClause}
       ORDER BY confidence DESC, first_seen_at, id
     `)
-    .all(status)
+    .all(...(status === "all" ? [] : [status]))
     .map((row) => ({
       ...row,
       categories: row.categoriesJson ? JSON.parse(row.categoriesJson) : [],
@@ -24,14 +27,17 @@ export function listProjectCandidates(db, options = {}) {
     }));
 }
 
-export function updateProjectCandidateStatus(db, projectId, status) {
+export function updateProjectCandidateStatus(db, projectId, status, reviewNotes = null) {
   const result = db
     .prepare(`
       UPDATE project_candidates
-      SET status = ?
+      SET
+        status = ?,
+        review_notes = ?,
+        reviewed_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `)
-    .run(status, projectId);
+    .run(status, reviewNotes, projectId);
 
   return {
     updated: result.changes > 0

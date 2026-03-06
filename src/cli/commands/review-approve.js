@@ -17,13 +17,13 @@ export async function runReviewApprove(options) {
   const db = openDatabase(config.databaseUrl);
 
   try {
-    const result = updateProjectCandidateStatus(db, options.project, "approved");
+    const result = updateProjectCandidateStatus(db, options.project, "approved", options.note ?? null);
 
     if (!result.updated) {
       throw new Error(`Project candidate ${options.project} was not found`);
     }
 
-    logger.info(`approved ${options.project}`);
+    logger.info(`approved ${options.project}${options.note ? ` with note: ${options.note}` : ""}`);
   } finally {
     db.close();
   }

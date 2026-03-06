@@ -8,6 +8,7 @@ import { runSyncChannel } from "./commands/sync-channel.js";
 import { runAnalyzeBuildUnits } from "./commands/analyze-build-units.js";
 import { runAnalyzeRank } from "./commands/analyze-rank.js";
 import { runAnalyzeExtract } from "./commands/analyze-extract.js";
+import { runAnalyzeDedupe } from "./commands/analyze-dedupe.js";
 import { runExportMarkdown } from "./commands/export-markdown.js";
 import { runReviewList } from "./commands/review-list.js";
 import { runReviewApprove } from "./commands/review-approve.js";
@@ -66,11 +67,13 @@ program
 program
   .command("analyze:dedupe")
   .description("Generate merge suggestions and canonicalization candidates")
-  .action(notImplemented("analyze:dedupe"));
+  .action(runAnalyzeDedupe);
 
 program
   .command("export:markdown")
   .description("Export review artifacts as Markdown and JSON")
+  .option("--approved-only", "Export only approved project candidates")
+  .option("--reviewed-only", "Export only approved and rejected project candidates")
   .action(runExportMarkdown);
 
 program
@@ -81,18 +84,21 @@ program
 program
   .command("review:list")
   .description("List the current review queue")
+  .option("--status <status>", "pending|approved|rejected|all", "pending")
   .action(runReviewList);
 
 program
   .command("review:approve")
   .description("Approve a project candidate")
   .requiredOption("--project <id>", "Project candidate id")
+  .option("--note <text>", "Review note to store on the candidate")
   .action(runReviewApprove);
 
 program
   .command("review:reject")
   .description("Reject a project candidate")
   .requiredOption("--project <id>", "Project candidate id")
+  .option("--note <text>", "Review note to store on the candidate")
   .action(runReviewReject);
 
 program.parseAsync(process.argv).catch((error) => {

@@ -68,10 +68,13 @@ describe("review workflow", () => {
     expect(pending).toHaveLength(1);
     expect(pending[0].id).toBe("candidate:1");
 
-    const result = updateProjectCandidateStatus(db, "candidate:1", "approved");
+    const result = updateProjectCandidateStatus(db, "candidate:1", "approved", "Looks solid");
     expect(result.updated).toBe(true);
 
     expect(listProjectCandidates(db)).toHaveLength(0);
-    expect(listProjectCandidates(db, { status: "approved" })).toHaveLength(2);
+    const approved = listProjectCandidates(db, { status: "approved" });
+    expect(approved).toHaveLength(2);
+    expect(approved[0].reviewNotes).toBe("Looks solid");
+    expect(approved[0].reviewedAt).toBeTruthy();
   });
 });

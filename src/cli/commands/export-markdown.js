@@ -8,7 +8,7 @@ import { createLogger } from "../../shared/logger.js";
 
 const logger = createLogger({ name: "export:markdown" });
 
-export async function runExportMarkdown() {
+export async function runExportMarkdown(options) {
   const { config } = loadConfig({
     strict: true,
     require: ["databaseUrl"]
@@ -19,11 +19,15 @@ export async function runExportMarkdown() {
   const db = openDatabase(config.databaseUrl);
 
   try {
-    const projects = loadProjectsForExport(db);
+    const mode = options.approvedOnly ? "approved-only" : options.reviewedOnly ? "reviewed-only" : "all";
+    const projects = loadProjectsForExport(db, { mode });
     const outputDir = path.resolve("var/review");
     const result = writeReviewArtifacts(projects, outputDir);
 
-    logger.info(`wrote ${result.projectsWritten} projects to ${result.outputDir}`);
+    logger.info(
+      `wrote ${result.projectsWritten} projects to ${result.outputDir} ` +
+        `(mode=${mode}, mergeSuggestions=${result.mergeSuggestionsWritten})`
+    );
   } finally {
     db.close();
   }

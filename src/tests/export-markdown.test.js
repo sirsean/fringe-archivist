@@ -63,7 +63,9 @@ describe("writeReviewArtifacts", () => {
               role: "website"
             }
           ],
-          notes: "Discussion is currently bounded to a single day."
+          notes: "Discussion is currently bounded to a single day.",
+          reviewNotes: null,
+          reviewedAt: null
         },
         {
           id: "candidate:thread:thread-2",
@@ -95,7 +97,9 @@ describe("writeReviewArtifacts", () => {
               role: "website"
             }
           ],
-          notes: null
+          notes: null,
+          reviewNotes: "Approved after manual spot check.",
+          reviewedAt: "2026-03-09T00:00:00.000Z"
         }
       ],
       tempDir
@@ -113,6 +117,7 @@ describe("writeReviewArtifacts", () => {
     const markdown = fs.readFileSync(path.join(tempDir, "projects", "launch-week.md"), "utf8");
     expect(markdown).toContain("# Launch Week");
     expect(markdown).toContain("## Evidence Excerpts");
+    expect(markdown).toContain("## Review Notes");
 
     const reviewQueue = JSON.parse(fs.readFileSync(path.join(tempDir, "review_queue.json"), "utf8"));
     expect(reviewQueue).toHaveLength(2);

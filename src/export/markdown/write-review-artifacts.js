@@ -50,7 +50,9 @@ export function writeReviewArtifacts(projects, outputDir) {
     sourceUnitIds: project.sourceUnitIds,
     evidence: project.evidence,
     links: project.links,
-    notes: project.notes
+    notes: project.notes,
+    reviewNotes: project.reviewNotes,
+    reviewedAt: project.reviewedAt
   }));
 
   const reviewQueue = projects
@@ -63,6 +65,7 @@ export function writeReviewArtifacts(projects, outputDir) {
       lastSeenAt: project.lastSeenAt,
       categories: project.categories,
       people: project.people,
+      reviewNotes: project.reviewNotes,
       evidenceCount: project.evidence.length,
       sourceCount: project.sourceUnits.length
     }));

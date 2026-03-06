@@ -6,7 +6,7 @@ import { createLogger } from "../../shared/logger.js";
 
 const logger = createLogger({ name: "review:list" });
 
-export async function runReviewList() {
+export async function runReviewList(options) {
   const { config } = loadConfig({
     strict: true,
     require: ["databaseUrl"]
@@ -17,7 +17,7 @@ export async function runReviewList() {
   const db = openDatabase(config.databaseUrl);
 
   try {
-    const projects = listProjectCandidates(db, { status: "pending" });
+    const projects = listProjectCandidates(db, { status: options.status ?? "pending" });
 
     if (projects.length === 0) {
       logger.info("no pending project candidates");
@@ -27,7 +27,8 @@ export async function runReviewList() {
     for (const project of projects) {
       logger.info(
         `${project.id} | ${project.canonicalName} | confidence=${project.confidence} | ` +
-          `categories=${project.categories.join(",") || "none"} | people=${project.people.join(",") || "none"}`
+          `status=${project.status} | categories=${project.categories.join(",") || "none"} | ` +
+          `people=${project.people.join(",") || "none"}${project.reviewNotes ? ` | note=${project.reviewNotes}` : ""}`
       );
     }
   } finally {

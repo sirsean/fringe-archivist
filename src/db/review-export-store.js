@@ -62,7 +62,15 @@ function loadSourceUnits(db, unitIds) {
     .all(...unitIds);
 }
 
-export function loadProjectsForExport(db) {
+export function loadProjectsForExport(db, options = {}) {
+  const statuses =
+    options.mode === "approved-only"
+      ? ["approved"]
+      : options.mode === "reviewed-only"
+        ? ["approved", "rejected"]
+        : null;
+
+  const whereClause = statuses ? `WHERE status IN (${statuses.map(() => "?").join(", ")})` : "";
   const rows = db
     .prepare(`
       SELECT
@@ -78,11 +86,14 @@ export function loadProjectsForExport(db) {
         categories_json AS categoriesJson,
         people_json AS peopleJson,
         timeline_events_json AS timelineEventsJson,
-        notes
+        notes,
+        review_notes AS reviewNotes,
+        reviewed_at AS reviewedAt
       FROM project_candidates
+      ${whereClause}
       ORDER BY confidence DESC, first_seen_at, id
     `)
-    .all();
+    .all(...(statuses ?? []));
 
   return rows.map((row) => {
     const sourceUnitIds = parseJson(row.sourceUnitIdsJson, []);
@@ -94,6 +105,8 @@ export function loadProjectsForExport(db) {
       categories: parseJson(row.categoriesJson, []),
       people: parseJson(row.peopleJson, []),
       timelineEvents: parseJson(row.timelineEventsJson, []),
+      reviewNotes: row.reviewNotes ?? null,
+      reviewedAt: row.reviewedAt ?? null,
       evidence: loadEvidenceRows(db, row.id),
       links: loadProjectLinks(db, row.id),
       sourceUnits: loadSourceUnits(db, sourceUnitIds)

@@ -82,5 +82,9 @@ ${renderSources(project.sourceUnits)}
 ## Open Questions
 
 ${project.notes ?? "_No open questions recorded._"}
+
+## Review Notes
+
+${project.reviewNotes ?? "_No review notes recorded._"}
 `;
 }
