@@ -25,7 +25,12 @@ export async function runAnalyzeExtract() {
 
     for (const unit of units) {
       const extractedProject = await provider.extract(unit);
-      const result = persistExtractionResult(db, unit, extractedProject);
+      const result = persistExtractionResult(db, unit, extractedProject, {
+        providerName: provider.name,
+        model: provider.model ?? provider.name,
+        promptVersion: provider.promptVersion ?? null,
+        ranAt: new Date().toISOString()
+      });
 
       if (result.status === "extracted") {
         extractedCount += 1;

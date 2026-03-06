@@ -127,7 +127,11 @@ function upsertProjectCandidate(db, candidate) {
       categories_json,
       people_json,
       timeline_events_json,
-      notes
+      notes,
+      extraction_provider,
+      extraction_model,
+      extraction_prompt_version,
+      extraction_ran_at
     )
     VALUES (
       @id,
@@ -142,7 +146,11 @@ function upsertProjectCandidate(db, candidate) {
       @categoriesJson,
       @peopleJson,
       @timelineEventsJson,
-      @notes
+      @notes,
+      @extractionProvider,
+      @extractionModel,
+      @extractionPromptVersion,
+      @extractionRanAt
     )
     ON CONFLICT(id) DO UPDATE SET
       canonical_name = excluded.canonical_name,
@@ -155,7 +163,11 @@ function upsertProjectCandidate(db, candidate) {
       categories_json = excluded.categories_json,
       people_json = excluded.people_json,
       timeline_events_json = excluded.timeline_events_json,
-      notes = excluded.notes
+      notes = excluded.notes,
+      extraction_provider = excluded.extraction_provider,
+      extraction_model = excluded.extraction_model,
+      extraction_prompt_version = excluded.extraction_prompt_version,
+      extraction_ran_at = excluded.extraction_ran_at
   `).run(candidate);
 }
 
@@ -202,7 +214,7 @@ function setUnitExtractionStatus(db, unitId, status) {
   `).run(status, unitId);
 }
 
-export function persistExtractionResult(db, unit, extractedProject) {
+export function persistExtractionResult(db, unit, extractedProject, metadata = {}) {
   const candidateId = `candidate:${unit.id}`;
 
   const persist = db.transaction(() => {
@@ -246,7 +258,11 @@ export function persistExtractionResult(db, unit, extractedProject) {
       categoriesJson: JSON.stringify(extractedProject.categories),
       peopleJson: JSON.stringify(extractedProject.people),
       timelineEventsJson: JSON.stringify(extractedProject.timelineEvents),
-      notes: extractedProject.notes
+      notes: extractedProject.notes,
+      extractionProvider: metadata.providerName ?? null,
+      extractionModel: metadata.model ?? null,
+      extractionPromptVersion: metadata.promptVersion ?? null,
+      extractionRanAt: metadata.ranAt ?? new Date().toISOString()
     });
 
     replaceProjectEvidence(db, candidateId, evidenceRows);

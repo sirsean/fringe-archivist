@@ -1,6 +1,33 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
+import { EXTRACTION_PROMPT_VERSION } from "../constants.js";
 import { extractedProjectSchema } from "../schema.js";
+import { sleep } from "../../../shared/sleep.js";
+
+const MAX_RETRIES = 4;
+const BASE_DELAY_MS = 750;
+
+function isRetryableOpenAIError(error) {
+  const status = error?.status;
+
+  return (
+    status === 408 ||
+    status === 409 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    error?.name === "APIConnectionError" ||
+    error?.name === "APIConnectionTimeoutError" ||
+    error?.name === "InternalServerError" ||
+    error?.name === "RateLimitError"
+  );
+}
+
+function computeDelayMs(attempt) {
+  return BASE_DELAY_MS * 2 ** attempt;
+}
 
 function compactMessages(messages) {
   return messages.slice(0, 8).map((message) => ({
@@ -52,6 +79,30 @@ function buildPrompt(unit) {
   ].join("\n");
 }
 
+async function withRetries(operation, logger) {
+  let lastError;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+
+      if (attempt === MAX_RETRIES || !isRetryableOpenAIError(error)) {
+        throw error;
+      }
+
+      const delayMs = computeDelayMs(attempt);
+      logger?.warn(
+        `OpenAI extraction attempt ${attempt + 1} failed with ${error.name ?? "error"}; retrying in ${delayMs}ms`
+      );
+      await sleep(delayMs);
+    }
+  }
+
+  throw lastError;
+}
+
 export function createOpenAIExtractionProvider(options) {
   const model = options.model ?? "gpt-4o-mini";
   const client =
@@ -62,33 +113,47 @@ export function createOpenAIExtractionProvider(options) {
 
   return {
     name: "openai",
-    async extract(unit) {
-      const response = await client.responses.parse({
+    model,
+    promptVersion: EXTRACTION_PROMPT_VERSION,
+    smokeTestSummary() {
+      return {
+        provider: "openai",
         model,
-        input: [
-          {
-            role: "system",
-            content: [
+        promptVersion: EXTRACTION_PROMPT_VERSION,
+        fallbackActive: false
+      };
+    },
+    async extract(unit) {
+      const response = await withRetries(
+        () =>
+          client.responses.parse({
+            model,
+            input: [
               {
-                type: "input_text",
-                text: "You extract structured project candidates from Discord history."
-              }
-            ]
-          },
-          {
-            role: "user",
-            content: [
+                role: "system",
+                content: [
+                  {
+                    type: "input_text",
+                    text: "You extract structured project candidates from Discord history."
+                  }
+                ]
+              },
               {
-                type: "input_text",
-                text: buildPrompt(unit)
+                role: "user",
+                content: [
+                  {
+                    type: "input_text",
+                    text: buildPrompt(unit)
+                  }
+                ]
               }
-            ]
-          }
-        ],
-        text: {
-          format: zodTextFormat(extractedProjectSchema, "discord_project_extraction")
-        }
-      });
+            ],
+            text: {
+              format: zodTextFormat(extractedProjectSchema, "discord_project_extraction")
+            }
+          }),
+        options.logger
+      );
 
       if (!response.output_parsed) {
         throw new Error("OpenAI response did not contain parsed structured output");

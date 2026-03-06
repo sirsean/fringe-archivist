@@ -9,6 +9,7 @@ import { runAnalyzeBuildUnits } from "./commands/analyze-build-units.js";
 import { runAnalyzeRank } from "./commands/analyze-rank.js";
 import { runAnalyzeExtract } from "./commands/analyze-extract.js";
 import { runAnalyzeDedupe } from "./commands/analyze-dedupe.js";
+import { runExtractionSmokeTest } from "./commands/extraction-smoke-test.js";
 import { runExportMarkdown } from "./commands/export-markdown.js";
 import { runReviewList } from "./commands/review-list.js";
 import { runReviewApprove } from "./commands/review-approve.js";
@@ -63,6 +64,11 @@ program
   .command("analyze:extract")
   .description("Extract structured project candidates")
   .action(runAnalyzeExtract);
+
+program
+  .command("extract:smoke-test")
+  .description("Report which extraction provider is active and why")
+  .action(runExtractionSmokeTest);
 
 program
   .command("analyze:dedupe")

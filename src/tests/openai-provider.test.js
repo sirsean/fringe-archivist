@@ -50,6 +50,7 @@ describe("createExtractionProvider", () => {
     );
 
     expect(provider.name).toBe("local-heuristic");
+    expect(provider.smokeTestSummary().fallbackActive).toBe(true);
     expect(warn).toHaveBeenCalledOnce();
   });
 });
@@ -98,5 +99,42 @@ describe("createOpenAIExtractionProvider", () => {
     expect(client.responses.parse).toHaveBeenCalledOnce();
     expect(result.projectName).toBe("Launch Week");
     expect(result.evidenceMessageIds).toEqual(["m-1"]);
+  });
+
+  it("retries retryable openai errors before succeeding", async () => {
+    const client = {
+      responses: {
+        parse: vi
+          .fn()
+          .mockRejectedValueOnce({ name: "RateLimitError", status: 429 })
+          .mockResolvedValue({
+            output_parsed: {
+              isProject: true,
+              projectName: "Launch Week",
+              alternateNames: [],
+              summary: "Launch Week emerged in thread launch-week.",
+              categories: [],
+              people: [],
+              artifacts: [],
+              timelineEvents: [],
+              evidenceMessageIds: ["m-1"],
+              confidence: 0.7,
+              notes: null
+            }
+          })
+      }
+    };
+
+    const provider = createOpenAIExtractionProvider({
+      apiKey: "test-key",
+      model: "gpt-5-mini",
+      client,
+      logger: { warn: vi.fn() }
+    });
+
+    const result = await provider.extract(buildUnit());
+
+    expect(client.responses.parse).toHaveBeenCalledTimes(2);
+    expect(result.projectName).toBe("Launch Week");
   });
 });

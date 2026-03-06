@@ -1,3 +1,4 @@
+import { EXTRACTION_PROMPT_VERSION } from "./constants.js";
 import { createOpenAIExtractionProvider } from "./providers/openai.js";
 import { extractWithLocalHeuristicProvider } from "./providers/local-heuristic.js";
 
@@ -9,7 +10,8 @@ export function createExtractionProvider(config, options = {}) {
       return createOpenAIExtractionProvider({
         apiKey: config.openaiApiKey,
         model: config.extractionModel,
-        client: options.client
+        client: options.client,
+        logger: options.logger
       });
     }
 
@@ -19,6 +21,16 @@ export function createExtractionProvider(config, options = {}) {
   if (providerName === "local" || providerName === "heuristic" || providerName === "stub" || providerName === "openai") {
     return {
       name: "local-heuristic",
+      model: "local-heuristic",
+      promptVersion: EXTRACTION_PROMPT_VERSION,
+      smokeTestSummary() {
+        return {
+          provider: "local-heuristic",
+          model: "local-heuristic",
+          promptVersion: EXTRACTION_PROMPT_VERSION,
+          fallbackActive: providerName === "openai"
+        };
+      },
       extract: extractWithLocalHeuristicProvider
     };
   }

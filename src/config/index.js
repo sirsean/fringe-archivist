@@ -23,6 +23,14 @@ const booleanFromEnv = z.preprocess((value) => {
   return value;
 }, z.boolean());
 
+const optionalStringFromEnv = z.preprocess((value) => {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  return value;
+}, z.string().min(1).optional());
+
 const fieldLabels = {
   discordBotToken: "DISCORD_BOT_TOKEN",
   discordGuildId: "DISCORD_GUILD_ID",
@@ -38,16 +46,16 @@ const fieldLabels = {
 
 const configSchema = z.object({
   nodeEnv: z.enum(["development", "test", "production"]).default("development"),
-  discordBotToken: z.string().min(1).optional(),
-  discordGuildId: z.string().min(1).optional(),
-  databaseUrl: z.string().min(1).optional(),
-  modelProvider: z.string().min(1).optional(),
-  embeddingModel: z.string().min(1).optional(),
-  extractionModel: z.string().min(1).optional(),
-  openaiApiKey: z.string().min(1).optional(),
-  notionToken: z.string().optional(),
-  notionParentPageId: z.string().optional(),
-  notionDatabaseId: z.string().optional(),
+  discordBotToken: optionalStringFromEnv,
+  discordGuildId: optionalStringFromEnv,
+  databaseUrl: optionalStringFromEnv,
+  modelProvider: optionalStringFromEnv,
+  embeddingModel: optionalStringFromEnv,
+  extractionModel: optionalStringFromEnv,
+  openaiApiKey: optionalStringFromEnv,
+  notionToken: optionalStringFromEnv,
+  notionParentPageId: optionalStringFromEnv,
+  notionDatabaseId: optionalStringFromEnv,
   maxChannelConcurrency: z.coerce.number().int().positive().default(3),
   maxMessagesPerRun: z.coerce.number().int().positive().default(5000),
   enableNotionExport: booleanFromEnv.default(false)
