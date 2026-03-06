@@ -1,11 +1,41 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
+import { z } from "zod";
 import { EXTRACTION_PROMPT_VERSION } from "../constants.js";
-import { extractedProjectSchema } from "../schema.js";
+import { validateExtractedProject } from "../schema.js";
 import { sleep } from "../../../shared/sleep.js";
 
 const MAX_RETRIES = 4;
 const BASE_DELAY_MS = 750;
+
+const openAIExtractedProjectSchema = z.object({
+  isProject: z.boolean(),
+  projectName: z.string().min(1).nullable(),
+  alternateNames: z.array(z.string().min(1)).default([]),
+  summary: z.string().min(1).nullable(),
+  categories: z.array(z.string().min(1)).default([]),
+  people: z.array(z.string().min(1)).default([]),
+  artifacts: z
+    .array(
+      z.object({
+        type: z.string().min(1),
+        label: z.string().min(1),
+        url: z.string().min(1)
+      })
+    )
+    .default([]),
+  timelineEvents: z
+    .array(
+      z.object({
+        date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+        description: z.string().min(1)
+      })
+    )
+    .default([]),
+  evidenceMessageIds: z.array(z.string().min(1)).default([]),
+  confidence: z.number().min(0).max(1),
+  notes: z.string().nullable().default(null)
+});
 
 function isRetryableOpenAIError(error) {
   const status = error?.status;
@@ -149,7 +179,7 @@ export function createOpenAIExtractionProvider(options) {
               }
             ],
             text: {
-              format: zodTextFormat(extractedProjectSchema, "discord_project_extraction")
+              format: zodTextFormat(openAIExtractedProjectSchema, "discord_project_extraction")
             }
           }),
         options.logger
@@ -159,7 +189,7 @@ export function createOpenAIExtractionProvider(options) {
         throw new Error("OpenAI response did not contain parsed structured output");
       }
 
-      return response.output_parsed;
+      return validateExtractedProject(response.output_parsed);
     }
   };
 }
