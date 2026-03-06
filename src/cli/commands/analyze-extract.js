@@ -15,7 +15,7 @@ export async function runAnalyzeExtract() {
 
   runMigrations(config.databaseUrl);
 
-  const provider = createExtractionProvider(config);
+  const provider = createExtractionProvider(config, { logger });
   const db = openDatabase(config.databaseUrl);
 
   try {

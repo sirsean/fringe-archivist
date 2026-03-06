@@ -1,9 +1,22 @@
+import { createOpenAIExtractionProvider } from "./providers/openai.js";
 import { extractWithLocalHeuristicProvider } from "./providers/local-heuristic.js";
 
-export function createExtractionProvider(config) {
+export function createExtractionProvider(config, options = {}) {
   const providerName = config.modelProvider ?? "local";
 
-  if (providerName === "local" || providerName === "heuristic" || providerName === "stub") {
+  if (providerName === "openai") {
+    if (config.openaiApiKey) {
+      return createOpenAIExtractionProvider({
+        apiKey: config.openaiApiKey,
+        model: config.extractionModel,
+        client: options.client
+      });
+    }
+
+    options.logger?.warn("MODEL_PROVIDER=openai but OPENAI_API_KEY is missing; falling back to local-heuristic");
+  }
+
+  if (providerName === "local" || providerName === "heuristic" || providerName === "stub" || providerName === "openai") {
     return {
       name: "local-heuristic",
       extract: extractWithLocalHeuristicProvider
@@ -12,6 +25,6 @@ export function createExtractionProvider(config) {
 
   throw new Error(
     `Unsupported extraction provider "${providerName}". ` +
-      `Only local/heuristic extraction is implemented so far.`
+      `Supported providers are: openai, local, heuristic, stub.`
   );
 }

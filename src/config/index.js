@@ -30,6 +30,7 @@ const fieldLabels = {
   modelProvider: "MODEL_PROVIDER",
   embeddingModel: "EMBEDDING_MODEL",
   extractionModel: "EXTRACTION_MODEL",
+  openaiApiKey: "OPENAI_API_KEY",
   notionToken: "NOTION_TOKEN",
   notionParentPageId: "NOTION_PARENT_PAGE_ID",
   notionDatabaseId: "NOTION_DATABASE_ID"
@@ -43,6 +44,7 @@ const configSchema = z.object({
   modelProvider: z.string().min(1).optional(),
   embeddingModel: z.string().min(1).optional(),
   extractionModel: z.string().min(1).optional(),
+  openaiApiKey: z.string().min(1).optional(),
   notionToken: z.string().optional(),
   notionParentPageId: z.string().optional(),
   notionDatabaseId: z.string().optional(),
@@ -60,6 +62,7 @@ function collectRawConfig() {
     modelProvider: process.env.MODEL_PROVIDER,
     embeddingModel: process.env.EMBEDDING_MODEL,
     extractionModel: process.env.EXTRACTION_MODEL,
+    openaiApiKey: process.env.OPENAI_API_KEY,
     notionToken: process.env.NOTION_TOKEN,
     notionParentPageId: process.env.NOTION_PARENT_PAGE_ID,
     notionDatabaseId: process.env.NOTION_DATABASE_ID,
