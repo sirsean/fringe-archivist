@@ -72,6 +72,18 @@ function compactMessages(messages) {
   }));
 }
 
+function compactInterestingAttachments(attachments) {
+  return attachments.slice(0, 6).map((attachment) => ({
+    messageId: attachment.messageId,
+    attachmentId: attachment.attachmentId,
+    filename: attachment.filename,
+    artifactType: attachment.artifactType,
+    interestingScore: attachment.interestingScore,
+    summary: attachment.summary,
+    labels: attachment.labels
+  }));
+}
+
 function buildPrompt(unit) {
   return [
     "Extract a concrete project record from this Discord analysis unit.",
@@ -98,9 +110,12 @@ function buildPrompt(unit) {
         reactionScore: unit.reactionScore,
         daysSpanned: unit.daysSpanned,
         heuristicScore: unit.heuristicScore,
+        interestingAttachmentCount: unit.interestingAttachmentCount,
+        interestingAttachmentLabels: unit.interestingAttachmentLabels,
         topTerms: unit.topTerms,
         people: unit.people,
         links: unit.links,
+        interestingAttachments: compactInterestingAttachments(unit.interestingAttachments ?? []),
         representativeMessages: compactMessages(unit.representativeMessages)
       },
       null,

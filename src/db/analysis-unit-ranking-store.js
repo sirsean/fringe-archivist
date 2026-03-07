@@ -13,7 +13,8 @@ export function loadAnalysisUnitsForRanking(db) {
         has_embeds AS hasEmbeds,
         bot_message_count AS botMessageCount,
         keyword_hits AS keywordHits,
-        negative_keyword_hits AS negativeKeywordHits
+        negative_keyword_hits AS negativeKeywordHits,
+        interesting_attachment_count AS interestingAttachmentCount
       FROM analysis_units
       ORDER BY start_time, id
     `)

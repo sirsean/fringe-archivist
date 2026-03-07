@@ -24,3 +24,21 @@ export function ensureDatabaseDirectory(databasePath) {
 
   fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 }
+
+export function resolveAttachmentsDirectory(databaseUrl, attachmentsDir) {
+  if (attachmentsDir) {
+    return path.resolve(attachmentsDir);
+  }
+
+  const databasePath = resolveDatabasePath(databaseUrl);
+
+  if (databasePath === ":memory:") {
+    return path.resolve("./var/attachments");
+  }
+
+  return path.join(path.dirname(databasePath), "attachments");
+}
+
+export function ensureDirectory(directoryPath) {
+  fs.mkdirSync(directoryPath, { recursive: true });
+}

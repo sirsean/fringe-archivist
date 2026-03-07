@@ -62,6 +62,62 @@ function loadSourceUnits(db, unitIds) {
     .all(...unitIds);
 }
 
+function loadInterestingAttachmentsForSourceUnits(db, unitIds) {
+  if (unitIds.length === 0) {
+    return [];
+  }
+
+  return db
+    .prepare(`
+      SELECT
+        analysis_units.id AS sourceUnitId,
+        attachment_vision_scores.message_id AS messageId,
+        attachment_vision_scores.attachment_id AS attachmentId,
+        message_attachments.filename AS filename,
+        message_attachments.url AS sourceUrl,
+        attachment_blobs.storage_path AS storagePath,
+        attachment_vision_scores.artifact_type AS artifactType,
+        attachment_vision_scores.interesting_score AS interestingScore,
+        attachment_vision_scores.summary AS summary,
+        attachment_vision_scores.labels_json AS labelsJson,
+        attachment_vision_scores.rationale AS rationale,
+        messages.timestamp AS timestamp,
+        channels.name AS channelName,
+        threads.name AS threadName
+      FROM analysis_units
+      INNER JOIN messages
+        ON (
+          (analysis_units.thread_id IS NOT NULL AND messages.thread_id = analysis_units.thread_id)
+          OR (
+            analysis_units.thread_id IS NULL
+            AND messages.channel_id = analysis_units.channel_id
+            AND messages.thread_id IS NULL
+            AND messages.timestamp >= analysis_units.start_time
+            AND messages.timestamp <= analysis_units.end_time
+          )
+        )
+      INNER JOIN attachment_vision_scores
+        ON attachment_vision_scores.message_id = messages.id
+      INNER JOIN message_attachments
+        ON message_attachments.message_id = attachment_vision_scores.message_id
+        AND message_attachments.attachment_id = attachment_vision_scores.attachment_id
+      LEFT JOIN attachment_blobs
+        ON attachment_blobs.message_id = attachment_vision_scores.message_id
+        AND attachment_blobs.attachment_id = attachment_vision_scores.attachment_id
+      INNER JOIN channels ON channels.id = messages.channel_id
+      LEFT JOIN threads ON threads.id = messages.thread_id
+      WHERE analysis_units.id IN (${unitIds.map(() => "?").join(", ")})
+        AND attachment_vision_scores.status = 'scored'
+        AND attachment_vision_scores.interesting = 1
+      ORDER BY attachment_vision_scores.interesting_score DESC, messages.timestamp, attachment_vision_scores.message_id
+    `)
+    .all(...unitIds)
+    .map((row) => ({
+      ...row,
+      labels: parseJson(row.labelsJson, [])
+    }));
+}
+
 export function loadProjectsForExport(db, options = {}) {
   const statuses =
     options.mode === "approved-only"
@@ -109,7 +165,8 @@ export function loadProjectsForExport(db, options = {}) {
       reviewedAt: row.reviewedAt ?? null,
       evidence: loadEvidenceRows(db, row.id),
       links: loadProjectLinks(db, row.id),
-      sourceUnits: loadSourceUnits(db, sourceUnitIds)
+      sourceUnits: loadSourceUnits(db, sourceUnitIds),
+      interestingAttachments: loadInterestingAttachmentsForSourceUnits(db, sourceUnitIds)
     };
   });
 }

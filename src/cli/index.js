@@ -10,6 +10,8 @@ import { runAnalyzeRank } from "./commands/analyze-rank.js";
 import { runAnalyzeExtract } from "./commands/analyze-extract.js";
 import { runAnalyzeDedupe } from "./commands/analyze-dedupe.js";
 import { runExtractionSmokeTest } from "./commands/extraction-smoke-test.js";
+import { runAttachmentsFetch } from "./commands/attachments-fetch.js";
+import { runAttachmentsScore } from "./commands/attachments-score.js";
 import { runExportMarkdown } from "./commands/export-markdown.js";
 import { runReviewList } from "./commands/review-list.js";
 import { runReviewApprove } from "./commands/review-approve.js";
@@ -64,6 +66,20 @@ program
   .command("analyze:extract")
   .description("Extract structured project candidates")
   .action(runAnalyzeExtract);
+
+program
+  .command("attachments:fetch")
+  .description("Download image attachments for later analysis")
+  .option("--channel <id>", "Only fetch attachments from a specific Discord channel id")
+  .option("--limit <count>", "Maximum number of attachments to process", (value) => Number.parseInt(value, 10))
+  .action(runAttachmentsFetch);
+
+program
+  .command("attachments:score")
+  .description("Run vision triage on downloaded image attachments")
+  .option("--channel <id>", "Only score attachments from a specific Discord channel id")
+  .option("--limit <count>", "Maximum number of attachments to process", (value) => Number.parseInt(value, 10))
+  .action(runAttachmentsScore);
 
 program
   .command("extract:smoke-test")

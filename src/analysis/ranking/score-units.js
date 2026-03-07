@@ -14,6 +14,7 @@ function computeHeuristicScore(unit) {
   score += unit.authorCount >= 2 ? 2 : 0;
   score += unit.authorCount >= 4 ? 1 : 0;
   score += Math.min(unit.keywordHits, 6);
+  score += Math.min(unit.interestingAttachmentCount ?? 0, 3) * 2.5;
 
   score -= Math.min(unit.negativeKeywordHits, 6) * 1.25;
 
@@ -41,6 +42,7 @@ function computeEligibility(unit, heuristicScore) {
 
   return (
     artifactSignals > 0 ||
+    (unit.interestingAttachmentCount ?? 0) > 0 ||
     unit.keywordHits >= 2 ||
     (unit.unitType === "thread" && unit.authorCount >= 2) ||
     unit.daysSpanned > 1

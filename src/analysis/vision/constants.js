@@ -1,0 +1,1 @@
+export const ATTACHMENT_VISION_PROMPT_VERSION = "2026-03-06.vision-v1";

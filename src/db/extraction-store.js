@@ -54,6 +54,45 @@ function loadUnitLinks(db, unit) {
     .all(unit);
 }
 
+function loadUnitInterestingAttachments(db, unit) {
+  const whereClause = unit.threadId
+    ? "messages.thread_id = @threadId"
+    : "messages.channel_id = @channelId AND messages.thread_id IS NULL AND messages.timestamp >= @startTime AND messages.timestamp <= @endTime";
+
+  return db
+    .prepare(`
+      SELECT
+        attachment_vision_scores.message_id AS messageId,
+        attachment_vision_scores.attachment_id AS attachmentId,
+        message_attachments.filename AS filename,
+        message_attachments.url AS sourceUrl,
+        attachment_blobs.storage_path AS storagePath,
+        attachment_vision_scores.artifact_type AS artifactType,
+        attachment_vision_scores.interesting_score AS interestingScore,
+        attachment_vision_scores.summary AS summary,
+        attachment_vision_scores.labels_json AS labelsJson,
+        attachment_vision_scores.rationale AS rationale
+      FROM attachment_vision_scores
+      INNER JOIN messages ON messages.id = attachment_vision_scores.message_id
+      INNER JOIN message_attachments
+        ON message_attachments.message_id = attachment_vision_scores.message_id
+        AND message_attachments.attachment_id = attachment_vision_scores.attachment_id
+      LEFT JOIN attachment_blobs
+        ON attachment_blobs.message_id = attachment_vision_scores.message_id
+        AND attachment_blobs.attachment_id = attachment_vision_scores.attachment_id
+      WHERE ${whereClause}
+        AND attachment_vision_scores.status = 'scored'
+        AND attachment_vision_scores.interesting = 1
+      ORDER BY attachment_vision_scores.interesting_score DESC, attachment_vision_scores.message_id, attachment_vision_scores.attachment_id
+      LIMIT 8
+    `)
+    .all(unit)
+    .map((row) => ({
+      ...row,
+      labels: parseJson(row.labelsJson, [])
+    }));
+}
+
 export function loadEligibleUnitsForExtraction(db, options = {}) {
   const limit = options.limit ?? 25;
 
@@ -76,6 +115,8 @@ export function loadEligibleUnitsForExtraction(db, options = {}) {
         analysis_units.bot_message_count AS botMessageCount,
         analysis_units.keyword_hits AS keywordHits,
         analysis_units.negative_keyword_hits AS negativeKeywordHits,
+        analysis_units.interesting_attachment_count AS interestingAttachmentCount,
+        analysis_units.interesting_attachment_labels_json AS interestingAttachmentLabelsJson,
         analysis_units.top_terms_json AS topTermsJson,
         analysis_units.representative_message_ids_json AS representativeMessageIdsJson,
         analysis_units.heuristic_score AS heuristicScore,
@@ -86,6 +127,7 @@ export function loadEligibleUnitsForExtraction(db, options = {}) {
       INNER JOIN channels ON channels.id = analysis_units.channel_id
       LEFT JOIN threads ON threads.id = analysis_units.thread_id
       WHERE analysis_units.eligible_for_extraction = 1
+        AND analysis_units.extraction_status = 'pending'
       ORDER BY analysis_units.heuristic_score DESC, analysis_units.start_time
       LIMIT ?
     `)
@@ -94,6 +136,7 @@ export function loadEligibleUnitsForExtraction(db, options = {}) {
       ...row,
       hasEmbeds: Boolean(row.hasEmbeds),
       eligibleForExtraction: Boolean(row.eligibleForExtraction),
+      interestingAttachmentLabels: parseJson(row.interestingAttachmentLabelsJson, []),
       topTerms: parseJson(row.topTermsJson, []),
       representativeMessageIds: parseJson(row.representativeMessageIdsJson, [])
     }));
@@ -105,6 +148,7 @@ export function loadEligibleUnitsForExtraction(db, options = {}) {
     return {
       ...unit,
       links: loadUnitLinks(db, unit),
+      interestingAttachments: loadUnitInterestingAttachments(db, unit),
       messages,
       representativeMessages: messages.filter((message) => representativeMessageIdSet.has(message.id)),
       people: [...new Set(messages.filter((message) => !message.authorBot).map((message) => message.authorName).filter(Boolean))]
@@ -212,6 +256,10 @@ function setUnitExtractionStatus(db, unitId, status) {
     SET extraction_status = ?
     WHERE id = ?
   `).run(status, unitId);
+}
+
+export function markExtractionError(db, unitId) {
+  setUnitExtractionStatus(db, unitId, "extraction_error");
 }
 
 export function persistExtractionResult(db, unit, extractedProject, metadata = {}) {

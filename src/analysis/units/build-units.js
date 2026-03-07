@@ -108,6 +108,10 @@ const NEGATIVE_KEYWORDS = [
   "troubleshoot"
 ];
 
+function dedupeSorted(values) {
+  return [...new Set(values)].sort((left, right) => left.localeCompare(right));
+}
+
 function toTimestamp(value) {
   return new Date(value).getTime();
 }
@@ -200,6 +204,13 @@ function finalizeUnit(unitType, messages) {
   const authorIds = new Set(messages.map((message) => message.authorId).filter(Boolean));
   const topTerms = buildTopTerms(messages);
   const representativeMessageIds = buildRepresentativeMessageIds(messages);
+  const interestingAttachmentCount = messages.reduce(
+    (total, message) => total + (message.interestingAttachmentCount ?? 0),
+    0
+  );
+  const interestingAttachmentLabels = dedupeSorted(
+    messages.flatMap((message) => message.interestingAttachmentLabels ?? [])
+  ).slice(0, TOP_TERMS_LIMIT);
 
   return {
     id:
@@ -223,9 +234,35 @@ function finalizeUnit(unitType, messages) {
     botMessageCount: messages.filter((message) => message.authorBot).length,
     keywordHits: countKeywordHits(messages, POSITIVE_KEYWORDS),
     negativeKeywordHits: countKeywordHits(messages, NEGATIVE_KEYWORDS),
+    interestingAttachmentCount,
+    interestingAttachmentLabelsJson: JSON.stringify(interestingAttachmentLabels),
     topTermsJson: JSON.stringify(topTerms),
     representativeMessageIdsJson: JSON.stringify(representativeMessageIds)
   };
+}
+
+function loadInterestingAttachmentSignals(db) {
+  return new Map(
+    db
+      .prepare(`
+        SELECT
+          attachment_vision_scores.message_id AS messageId,
+          COUNT(*) AS interestingAttachmentCount,
+          json_group_array(DISTINCT attachment_vision_scores.artifact_type) AS artifactTypesJson
+        FROM attachment_vision_scores
+        WHERE attachment_vision_scores.status = 'scored'
+          AND attachment_vision_scores.interesting = 1
+        GROUP BY attachment_vision_scores.message_id
+      `)
+      .all()
+      .map((row) => [
+        row.messageId,
+        {
+          interestingAttachmentCount: row.interestingAttachmentCount,
+          interestingAttachmentLabels: JSON.parse(row.artifactTypesJson ?? "[]").filter(Boolean)
+        }
+      ])
+  );
 }
 
 function buildThreadUnits(rows) {
@@ -337,9 +374,24 @@ function loadChannelMessages(db) {
     .all();
 }
 
+function applyAttachmentSignals(rows, attachmentSignals) {
+  return rows.map((row) => {
+    const signal = attachmentSignals.get(row.id);
+
+    return {
+      ...row,
+      interestingAttachmentCount: signal?.interestingAttachmentCount ?? 0,
+      interestingAttachmentLabels: signal?.interestingAttachmentLabels ?? []
+    };
+  });
+}
+
 export function buildAnalysisUnits(db) {
-  const threadUnits = buildThreadUnits(loadThreadMessages(db));
-  const channelWindowUnits = buildChannelWindowUnits(loadChannelMessages(db));
+  const attachmentSignals = loadInterestingAttachmentSignals(db);
+  const threadUnits = buildThreadUnits(applyAttachmentSignals(loadThreadMessages(db), attachmentSignals));
+  const channelWindowUnits = buildChannelWindowUnits(
+    applyAttachmentSignals(loadChannelMessages(db), attachmentSignals)
+  );
 
   return [...threadUnits, ...channelWindowUnits];
 }

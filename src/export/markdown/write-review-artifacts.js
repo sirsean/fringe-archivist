@@ -30,10 +30,15 @@ function ensureDir(dirPath) {
   fs.mkdirSync(dirPath, { recursive: true });
 }
 
+function resetMarkdownDirectory(dirPath) {
+  fs.rmSync(dirPath, { recursive: true, force: true });
+  fs.mkdirSync(dirPath, { recursive: true });
+}
+
 export function writeReviewArtifacts(projects, outputDir) {
   const projectsDir = path.join(outputDir, "projects");
   ensureDir(outputDir);
-  ensureDir(projectsDir);
+  resetMarkdownDirectory(projectsDir);
 
   const projectsJson = projects.map((project) => ({
     id: project.id,
@@ -50,6 +55,7 @@ export function writeReviewArtifacts(projects, outputDir) {
     sourceUnitIds: project.sourceUnitIds,
     evidence: project.evidence,
     links: project.links,
+    interestingAttachments: project.interestingAttachments,
     notes: project.notes,
     reviewNotes: project.reviewNotes,
     reviewedAt: project.reviewedAt
@@ -67,7 +73,8 @@ export function writeReviewArtifacts(projects, outputDir) {
       people: project.people,
       reviewNotes: project.reviewNotes,
       evidenceCount: project.evidence.length,
-      sourceCount: project.sourceUnits.length
+      sourceCount: project.sourceUnits.length,
+      interestingAttachmentCount: project.interestingAttachments.length
     }));
   const mergeSuggestions = buildMergeSuggestions(projects);
   const csv = buildProjectsCsv(projects);

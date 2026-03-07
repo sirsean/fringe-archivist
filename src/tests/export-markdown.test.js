@@ -63,6 +63,23 @@ describe("writeReviewArtifacts", () => {
               role: "website"
             }
           ],
+          interestingAttachments: [
+            {
+              messageId: "m-1",
+              attachmentId: "att-1",
+              filename: "poster.png",
+              sourceUrl: "https://cdn.example.com/poster.png",
+              storagePath: "/tmp/poster.png",
+              artifactType: "poster",
+              interestingScore: 0.95,
+              summary: "Poster draft with event details.",
+              labels: ["poster", "event"],
+              rationale: "Concrete project artifact.",
+              timestamp: "2026-03-06T00:00:00.000Z",
+              channelName: "projects",
+              threadName: "launch-week"
+            }
+          ],
           notes: "Discussion is currently bounded to a single day.",
           reviewNotes: null,
           reviewedAt: null
@@ -97,6 +114,7 @@ describe("writeReviewArtifacts", () => {
               role: "website"
             }
           ],
+          interestingAttachments: [],
           notes: null,
           reviewNotes: "Approved after manual spot check.",
           reviewedAt: "2026-03-09T00:00:00.000Z"
@@ -117,11 +135,14 @@ describe("writeReviewArtifacts", () => {
     const markdown = fs.readFileSync(path.join(tempDir, "projects", "launch-week.md"), "utf8");
     expect(markdown).toContain("# Launch Week");
     expect(markdown).toContain("## Evidence Excerpts");
+    expect(markdown).toContain("## Interesting Attachments");
+    expect(markdown).toContain("poster.png");
     expect(markdown).toContain("## Review Notes");
 
     const reviewQueue = JSON.parse(fs.readFileSync(path.join(tempDir, "review_queue.json"), "utf8"));
     expect(reviewQueue).toHaveLength(2);
     expect(reviewQueue[0].canonicalName).toBe("Launch Week");
+    expect(reviewQueue[0].interestingAttachmentCount).toBe(1);
 
     const mergeSuggestions = JSON.parse(
       fs.readFileSync(path.join(tempDir, "merge_suggestions.json"), "utf8")

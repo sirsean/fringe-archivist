@@ -30,7 +30,8 @@ export function buildProjectsCsv(projects) {
     "categories",
     "people",
     "source_count",
-    "evidence_count"
+    "evidence_count",
+    "interesting_attachment_count"
   ];
 
   const rows = projects.map((project) => [
@@ -43,7 +44,8 @@ export function buildProjectsCsv(projects) {
     project.categories.join("|"),
     project.people.join("|"),
     project.sourceUnits.length,
-    project.evidence.length
+    project.evidence.length,
+    project.interestingAttachments.length
   ]);
 
   return [header, ...rows].map((row) => row.map(csvEscape).join(",")).join("\n") + "\n";

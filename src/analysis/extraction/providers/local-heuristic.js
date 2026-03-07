@@ -63,11 +63,19 @@ function inferCategories(unit) {
 }
 
 function inferArtifacts(unit) {
-  return unit.links.slice(0, 5).map((link) => ({
+  const attachmentArtifacts = (unit.interestingAttachments ?? []).slice(0, 3).map((attachment) => ({
+    type: attachment.artifactType ?? "image",
+    label: attachment.filename ?? attachment.summary ?? "interesting attachment",
+    url: attachment.sourceUrl
+  }));
+
+  const linkArtifacts = unit.links.slice(0, 5).map((link) => ({
     type: link.domain?.includes("docs") ? "document" : "website",
     label: link.domain ?? "linked artifact",
     url: link.url
   }));
+
+  return [...attachmentArtifacts, ...linkArtifacts];
 }
 
 function inferTimeline(unit) {
@@ -98,6 +106,9 @@ function inferSummary(unit, projectName, categories) {
     unit.linkCount > 0 || unit.attachmentCount > 0
       ? `The discussion includes ${unit.linkCount} links and ${unit.attachmentCount} attachments.`
       : "The discussion shows coordinated project planning.",
+    unit.interestingAttachmentCount > 0
+      ? `${unit.interestingAttachmentCount} attachments were flagged as potentially interesting visual artifacts.`
+      : null,
     categories.length > 0 ? `Likely categories: ${categories.join(", ")}.` : null
   ].filter(Boolean);
 
