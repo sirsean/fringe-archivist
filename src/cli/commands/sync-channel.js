@@ -18,42 +18,44 @@ export async function runSyncChannel(options) {
 
   runMigrations(config.databaseUrl);
 
-  const discovery = await withDiscordClient(
-    { token: config.discordBotToken },
-    async (client) => discoverSingleScope({
-      client,
-      channelId: options.channel,
-      logger
-    })
-  );
-
   const db = openDatabase(config.databaseUrl);
 
   try {
-    persistGuildDiscoverySnapshot(db, discovery.snapshot);
+    await withDiscordClient(
+      { token: config.discordBotToken },
+      async (client) => {
+        const discovery = await discoverSingleScope({
+          client,
+          channelId: options.channel,
+          logger
+        });
 
-    const messageResult = await syncMessageScopes({
-      db,
-      scopes: discovery.messageScopes,
-      maxMessagesPerRun: config.maxMessagesPerRun,
-      logger
-    });
+        persistGuildDiscoverySnapshot(db, discovery.snapshot);
 
-    upsertSyncState(db, {
-      scopeType: "guild",
-      scopeId: discovery.snapshot.guild.id,
-      lastSuccessAt: new Date().toISOString(),
-      status:
-        messageResult.scopesFailed > 0
-          ? "message_sync_partial"
-          : messageResult.scopesInProgress > 0 || messageResult.scopesRemaining > 0
-            ? "message_backfill_in_progress"
-            : "message_sync_complete"
-    });
+        const messageResult = await syncMessageScopes({
+          db,
+          scopes: discovery.messageScopes,
+          maxMessagesPerRun: config.maxMessagesPerRun,
+          logger
+        });
 
-    logger.info(
-      `synced ${discovery.messageScopes[0].scopeType} ${discovery.messageScopes[0].scopeId}: ` +
-        `${messageResult.messagesSynced} messages`
+        upsertSyncState(db, {
+          scopeType: "guild",
+          scopeId: discovery.snapshot.guild.id,
+          lastSuccessAt: new Date().toISOString(),
+          status:
+            messageResult.scopesFailed > 0
+              ? "message_sync_partial"
+              : messageResult.scopesInProgress > 0 || messageResult.scopesRemaining > 0
+                ? "message_backfill_in_progress"
+                : "message_sync_complete"
+        });
+
+        logger.info(
+          `synced ${discovery.messageScopes[0].scopeType} ${discovery.messageScopes[0].scopeId}: ` +
+            `${messageResult.messagesSynced} messages`
+        );
+      }
     );
   } finally {
     db.close();

@@ -18,43 +18,45 @@ export async function runSyncGuild() {
 
   runMigrations(config.databaseUrl);
 
-  const discovery = await withDiscordClient(
-    { token: config.discordBotToken },
-    async (client) => discoverGuild({
-      client,
-      guildId: config.discordGuildId,
-      logger
-    })
-  );
-
   const db = openDatabase(config.databaseUrl);
 
   try {
-    const metadataResult = persistGuildDiscoverySnapshot(db, discovery.snapshot);
-    const messageResult = await syncMessageScopes({
-      db,
-      scopes: discovery.messageScopes,
-      maxMessagesPerRun: config.maxMessagesPerRun,
-      logger
-    });
+    await withDiscordClient(
+      { token: config.discordBotToken },
+      async (client) => {
+        const discovery = await discoverGuild({
+          client,
+          guildId: config.discordGuildId,
+          logger
+        });
 
-    upsertSyncState(db, {
-      scopeType: "guild",
-      scopeId: discovery.snapshot.guild.id,
-      lastSuccessAt: new Date().toISOString(),
-      status:
-        messageResult.scopesFailed > 0
-          ? "message_sync_partial"
-          : messageResult.scopesInProgress > 0 || messageResult.scopesRemaining > 0
-            ? "message_backfill_in_progress"
-            : "message_sync_complete"
-    });
+        const metadataResult = persistGuildDiscoverySnapshot(db, discovery.snapshot);
+        const messageResult = await syncMessageScopes({
+          db,
+          scopes: discovery.messageScopes,
+          maxMessagesPerRun: config.maxMessagesPerRun,
+          logger
+        });
 
-    logger.info(
-      `synced guild ${discovery.snapshot.guild.id}: ` +
-        `${metadataResult.channelsUpserted} channels, ` +
-        `${metadataResult.threadsUpserted} threads, ` +
-        `${messageResult.messagesSynced} messages across ${messageResult.scopesAttempted} scopes`
+        upsertSyncState(db, {
+          scopeType: "guild",
+          scopeId: discovery.snapshot.guild.id,
+          lastSuccessAt: new Date().toISOString(),
+          status:
+            messageResult.scopesFailed > 0
+              ? "message_sync_partial"
+              : messageResult.scopesInProgress > 0 || messageResult.scopesRemaining > 0
+                ? "message_backfill_in_progress"
+                : "message_sync_complete"
+        });
+
+        logger.info(
+          `synced guild ${discovery.snapshot.guild.id}: ` +
+            `${metadataResult.channelsUpserted} channels, ` +
+            `${metadataResult.threadsUpserted} threads, ` +
+            `${messageResult.messagesSynced} messages across ${messageResult.scopesAttempted} scopes`
+        );
+      }
     );
   } finally {
     db.close();
