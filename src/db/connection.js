@@ -7,5 +7,7 @@ export function openDatabase(databaseUrl) {
 
   const db = new Database(databasePath);
   db.pragma("foreign_keys = ON");
+  db.pragma("busy_timeout = 5000");
+  db.pragma("temp_store = MEMORY");
   return db;
 }

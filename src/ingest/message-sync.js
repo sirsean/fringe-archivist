@@ -1,8 +1,11 @@
 import { serializeDiscordMessage } from "./discord-message-serializer.js";
 import { persistSerializedMessages } from "../db/message-store.js";
 import { getSyncState, upsertSyncState } from "../db/sync-state-store.js";
+import { createProgressHeartbeat } from "../shared/progress.js";
 
 const FETCH_LIMIT = 100;
+const MESSAGE_SYNC_HEARTBEAT_COUNT = 1000;
+const MESSAGE_SYNC_HEARTBEAT_MS = 30_000;
 
 function sortMessagesAscending(collection) {
   return [...collection.values()].sort((left, right) => left.createdTimestamp - right.createdTimestamp);
@@ -28,6 +31,10 @@ async function syncNewerMessages({ db, scope, state, budget, logger }) {
   let after = state.newestMessageFetched;
   let oldestMessageId = state.oldestMessageFetched ?? null;
   let newestMessageId = state.newestMessageFetched;
+  const heartbeat = createProgressHeartbeat(logger, {
+    everyCount: MESSAGE_SYNC_HEARTBEAT_COUNT,
+    everyMs: MESSAGE_SYNC_HEARTBEAT_MS
+  });
 
   while (messagesSynced < budget) {
     const batch = await fetchBatch(scope.channel, {
@@ -47,6 +54,10 @@ async function syncNewerMessages({ db, scope, state, budget, logger }) {
     oldestMessageId ??= rows[0].message.id;
     newestMessageId = rows[rows.length - 1].message.id;
     after = newestMessageId;
+    heartbeat.maybeLog(
+      messagesSynced,
+      () => `syncing newer messages for ${scope.scopeType} ${scope.scopeId}: ${messagesSynced} messages so far`
+    );
 
     if (messages.length < Math.min(FETCH_LIMIT, budget - messagesSynced + rows.length)) {
       break;
@@ -77,6 +88,10 @@ async function syncOlderMessages({ db, scope, state, budget, logger }) {
   let oldestMessageId = state?.oldestMessageFetched ?? null;
   let newestMessageId = state?.newestMessageFetched ?? null;
   let backfillComplete = false;
+  const heartbeat = createProgressHeartbeat(logger, {
+    everyCount: MESSAGE_SYNC_HEARTBEAT_COUNT,
+    everyMs: MESSAGE_SYNC_HEARTBEAT_MS
+  });
 
   while (messagesSynced < budget) {
     const limit = Math.min(FETCH_LIMIT, budget - messagesSynced);
@@ -98,6 +113,10 @@ async function syncOlderMessages({ db, scope, state, budget, logger }) {
     oldestMessageId = rows[0].message.id;
     newestMessageId ??= rows[rows.length - 1].message.id;
     before = oldestMessageId;
+    heartbeat.maybeLog(
+      messagesSynced,
+      () => `syncing older messages for ${scope.scopeType} ${scope.scopeId}: ${messagesSynced} messages so far`
+    );
 
     if (messages.length < limit) {
       backfillComplete = true;

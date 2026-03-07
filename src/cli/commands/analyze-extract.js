@@ -8,8 +8,11 @@ import {
 } from "../../db/extraction-store.js";
 import { runMigrations } from "../../db/migrate.js";
 import { createLogger } from "../../shared/logger.js";
+import { createProgressHeartbeat } from "../../shared/progress.js";
 
 const logger = createLogger({ name: "analyze:extract" });
+const EXTRACTION_HEARTBEAT_COUNT = 5;
+const EXTRACTION_HEARTBEAT_MS = 30_000;
 
 export async function runAnalyzeExtract() {
   const { config } = loadConfig({
@@ -27,6 +30,11 @@ export async function runAnalyzeExtract() {
     let extractedCount = 0;
     let skippedCount = 0;
     let errorCount = 0;
+    let processedCount = 0;
+    const heartbeat = createProgressHeartbeat(logger, {
+      everyCount: EXTRACTION_HEARTBEAT_COUNT,
+      everyMs: EXTRACTION_HEARTBEAT_MS
+    });
 
     for (const unit of units) {
       try {
@@ -51,6 +59,14 @@ export async function runAnalyzeExtract() {
             (error instanceof Error ? error.message : String(error))
         );
       }
+
+      processedCount += 1;
+      heartbeat.maybeLog(
+        processedCount,
+        () =>
+          `batch progress ${processedCount}/${units.length} with ${provider.name}; ` +
+          `${extractedCount} extracted, ${skippedCount} skipped, ${errorCount} errors`
+      );
     }
 
     logger.info(

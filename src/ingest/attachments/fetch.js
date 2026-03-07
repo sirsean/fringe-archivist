@@ -54,8 +54,10 @@ export async function downloadAttachmentBlob(attachment, config) {
   }
 
   if (!response.ok) {
+    const fetchStatus = response.status === 404 ? "download_missing" : "download_error";
+
     return {
-      fetchStatus: "download_error",
+      fetchStatus,
       lastError: `HTTP ${response.status}`
     };
   }
