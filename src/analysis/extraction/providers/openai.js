@@ -27,7 +27,7 @@ const openAIExtractedProjectSchema = z.object({
   timelineEvents: z
     .array(
       z.object({
-        date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         description: z.string().min(1)
       })
     )
@@ -107,6 +107,54 @@ function buildPrompt(unit) {
       2
     )
   ].join("\n");
+}
+
+function normalizeTimelineDate(value) {
+  if (typeof value !== "string" || value.length === 0) {
+    return value;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+
+  const leadingDate = value.match(/^(\d{4}-\d{2}-\d{2})/);
+
+  if (leadingDate) {
+    return leadingDate[1];
+  }
+
+  const parsed = new Date(value);
+
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+
+  return value;
+}
+
+function normalizeParsedProject(payload) {
+  const timelineEvents = (payload.timelineEvents ?? [])
+    .map((event) => ({
+      ...event,
+      date: normalizeTimelineDate(event.date)
+    }))
+    .filter((event) => /^\d{4}-\d{2}-\d{2}$/.test(event.date));
+
+  const artifacts = (payload.artifacts ?? []).filter((artifact) => {
+    try {
+      new URL(artifact.url);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  return {
+    ...payload,
+    artifacts,
+    timelineEvents
+  };
 }
 
 async function withRetries(operation, logger) {
@@ -189,7 +237,7 @@ export function createOpenAIExtractionProvider(options) {
         throw new Error("OpenAI response did not contain parsed structured output");
       }
 
-      return validateExtractedProject(response.output_parsed);
+      return validateExtractedProject(normalizeParsedProject(response.output_parsed));
     }
   };
 }
