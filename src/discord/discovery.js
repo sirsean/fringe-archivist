@@ -8,6 +8,19 @@ function isThreadParentChannel(channel) {
   return Boolean(channel?.threads && typeof channel.threads.fetchArchived === "function");
 }
 
+function isMissingAccessError(error) {
+  if (!error) {
+    return false;
+  }
+
+  if (typeof error.code === "number" && error.code === 50_001) {
+    return true;
+  }
+
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("Missing Access");
+}
+
 async function fetchArchivedThreadsForParent(parentChannel, logger) {
   const variants =
     parentChannel.type === ChannelType.GuildText || parentChannel.type === ChannelType.GuildAnnouncement
@@ -15,6 +28,7 @@ async function fetchArchivedThreadsForParent(parentChannel, logger) {
       : [{}];
 
   const threads = [];
+  const suppressedIssues = [];
 
   for (const variant of variants) {
     try {
@@ -26,6 +40,17 @@ async function fetchArchivedThreadsForParent(parentChannel, logger) {
       threads.push(...result.threads.values());
     } catch (error) {
       const scope = variant.type ? `${variant.type} archived threads` : "archived threads";
+      const isExpectedPrivateArchivedThreadMiss = variant.type === "private" && isMissingAccessError(error);
+
+      if (isExpectedPrivateArchivedThreadMiss) {
+        suppressedIssues.push({
+          channelId: parentChannel.id,
+          channelName: parentChannel.name,
+          scope
+        });
+        continue;
+      }
+
       logger.warn(
         `failed to fetch ${scope} for channel ${parentChannel.id}: ` +
           (error instanceof Error ? error.message : String(error))
@@ -33,7 +58,10 @@ async function fetchArchivedThreadsForParent(parentChannel, logger) {
     }
   }
 
-  return threads;
+  return {
+    threads,
+    suppressedIssues
+  };
 }
 
 function toGuildRecord(guild) {
@@ -156,15 +184,31 @@ export async function discoverGuild({ client, guildId, logger }) {
 
   const activeThreadsResult = await guild.channels.fetchActiveThreads(false);
   const threadMap = new Map(activeThreadsResult.threads.map((thread) => [thread.id, thread]));
+  const suppressedPrivateArchivedThreadIssues = [];
 
   const threadParents = channels.filter(isThreadParentChannel);
 
   for (const parentChannel of threadParents) {
-    const archivedThreads = await fetchArchivedThreadsForParent(parentChannel, logger);
+    const result = await fetchArchivedThreadsForParent(parentChannel, logger);
 
-    for (const thread of archivedThreads) {
+    suppressedPrivateArchivedThreadIssues.push(...result.suppressedIssues);
+
+    for (const thread of result.threads) {
       threadMap.set(thread.id, thread);
     }
+  }
+
+  if (suppressedPrivateArchivedThreadIssues.length > 0) {
+    const sample = suppressedPrivateArchivedThreadIssues
+      .slice(0, 5)
+      .map((issue) => `${issue.channelName ?? issue.channelId} (${issue.channelId})`)
+      .join(", ");
+
+    logger.info(
+      `skipped private archived thread listing for ${suppressedPrivateArchivedThreadIssues.length} parent channels ` +
+        `due to Missing Access` +
+        (sample ? `; sample: ${sample}` : "")
+    );
   }
 
   logger.info(`fetched ${threadMap.size} threads from guild ${guild.id}`);
