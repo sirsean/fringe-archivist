@@ -20,9 +20,12 @@ function renderEvidence(evidence) {
       const location = item.threadName ? `#${item.channelName} / ${item.threadName}` : `#${item.channelName}`;
       return [
         `- ${item.messageId} (${item.timestamp}, ${location})`,
+        item.discordUrl ? `  - [Jump to Discord](${item.discordUrl})` : null,
         `  - ${item.excerpt}`,
         `  - Rationale: ${item.rationale ?? "n/a"}`
-      ].join("\n");
+      ]
+        .filter(Boolean)
+        .join("\n");
     })
     .join("\n");
 }
@@ -67,7 +70,12 @@ function renderSources(sourceUnits) {
   return sourceUnits
     .map((unit) => {
       const scope = unit.threadName ? `#${unit.channelName} / ${unit.threadName}` : `#${unit.channelName}`;
-      return `- ${unit.id} (${unit.unitType}, ${scope}, ${unit.startTime} to ${unit.endTime})`;
+      return [
+        `- ${unit.id} (${unit.unitType}, ${scope}, ${unit.startTime} to ${unit.endTime})`,
+        unit.discordUrl ? `  - [Open in Discord](${unit.discordUrl})` : null
+      ]
+        .filter(Boolean)
+        .join("\n");
     })
     .join("\n");
 }

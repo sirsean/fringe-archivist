@@ -13,6 +13,10 @@
   "scripts": {
     "doctor": "node ./src/cli/index.js doctor",
     "db:migrate": "node ./src/cli/index.js db:migrate",
+    "review:web": "node ./src/cli/index.js review:web",
+    "review:web:dev": "vite --config reviewer/vite.config.js",
+    "review:web:build": "vite build --config reviewer/vite.config.js",
+    "review:web:preview": "vite preview --config reviewer/vite.config.js",
     "test": "vitest run"
   },
   "dependencies": {
@@ -21,9 +25,16 @@
     "discord.js": "^14.23.2",
     "dotenv": "^17.2.3",
     "openai": "^6.27.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.13.1",
+    "remark-gfm": "^4.0.1",
     "zod": "^4.1.11"
   },
   "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.4",
+    "vite": "^7.3.1",
     "vitest": "^3.2.4"
   }
 }

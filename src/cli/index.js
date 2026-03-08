@@ -16,6 +16,7 @@ import { runExportMarkdown } from "./commands/export-markdown.js";
 import { runReviewList } from "./commands/review-list.js";
 import { runReviewApprove } from "./commands/review-approve.js";
 import { runReviewReject } from "./commands/review-reject.js";
+import { runReviewWeb } from "./commands/review-web.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
@@ -122,6 +123,12 @@ program
   .requiredOption("--project <id>", "Project candidate id")
   .option("--note <text>", "Review note to store on the candidate")
   .action(runReviewReject);
+
+program
+  .command("review:web")
+  .description("Start the reviewer web API/static server")
+  .option("--port <port>", "Port to listen on", (value) => Number.parseInt(value, 10))
+  .action(runReviewWeb);
 
 program.parseAsync(process.argv).catch((error) => {
   logger.error(error instanceof Error ? error.message : String(error));

@@ -293,7 +293,11 @@ export function loadAttachmentVisionScores(db, options = {}) {
         message_attachments.url AS sourceUrl,
         attachment_blobs.storage_path AS storagePath,
         messages.channel_id AS channelId,
-        messages.thread_id AS threadId
+        messages.thread_id AS threadId,
+        messages.timestamp AS messageTimestamp,
+        messages.content_normalized AS messageContentNormalized,
+        channels.name AS channelName,
+        threads.name AS threadName
       FROM attachment_vision_scores
       INNER JOIN message_attachments
         ON message_attachments.message_id = attachment_vision_scores.message_id
@@ -302,6 +306,8 @@ export function loadAttachmentVisionScores(db, options = {}) {
         ON attachment_blobs.message_id = attachment_vision_scores.message_id
         AND attachment_blobs.attachment_id = attachment_vision_scores.attachment_id
       INNER JOIN messages ON messages.id = attachment_vision_scores.message_id
+      INNER JOIN channels ON channels.id = messages.channel_id
+      LEFT JOIN threads ON threads.id = messages.thread_id
       WHERE 1 = 1
         ${channelClause}
       ORDER BY attachment_vision_scores.analyzed_at, attachment_vision_scores.message_id

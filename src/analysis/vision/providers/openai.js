@@ -68,9 +68,14 @@ async function withRetries(operation, logger) {
 function buildPrompt(attachment) {
   return [
     "You are triaging Discord image attachments for project archaeology.",
-    "Mark images as interesting when they appear to be concrete project artifacts or evidence.",
-    "Interesting examples: posters, flyers, zines, covers, merch mockups, logos, artwork, screenshots of websites or announcements, event graphics, documents photographed or exported as images.",
-    "Uninteresting examples: memes, reaction images, selfies, generic photos, casual screenshots without project evidence, low-information jokes.",
+    "Your job is not to decide whether an image is cool, well-made, or aesthetically interesting.",
+    "Mark images as interesting only when they provide concrete evidence of a project, release, event, brand, work-in-progress, publication, design asset, or community artifact relevant to this Discord server.",
+    "Strong interesting examples: posters, flyers, zines, covers, merch mockups, logos, insignia, screenshots of websites or announcements, event graphics, photographed print proofs, documents exported as images, concept sheets, or artwork clearly being shared as project work.",
+    "Weak or usually uninteresting examples: generic cool art with no project context, moodboards, inspiration images, memes, reaction images, selfies, unrelated photos, software UI, and casual screenshots without project evidence.",
+    "A standalone illustration or photo is interesting only if the image or message context indicates it is being presented as a project artifact, draft, asset, commission, publication component, or branded/community work.",
+    "If the channel is mostly social, memes, or general chat, require stronger evidence before marking an image interesting.",
+    "Prefer false negatives over false positives.",
+    "Use lower interesting scores for ambiguous cases. Scores above 0.8 should be reserved for clear project evidence.",
     "Do not infer facts that are not visible or supported by the message context.",
     "",
     "Attachment context:",

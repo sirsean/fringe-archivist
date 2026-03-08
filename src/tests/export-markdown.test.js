@@ -41,6 +41,7 @@ describe("writeReviewArtifacts", () => {
             {
               id: "thread:thread-1",
               unitType: "thread",
+              discordUrl: "https://discord.com/channels/guild-1/thread-1",
               channelName: "projects",
               threadName: "launch-week",
               startTime: "2026-03-06T00:00:00.000Z",
@@ -53,6 +54,7 @@ describe("writeReviewArtifacts", () => {
               excerpt: "launch website teaser https://example.com",
               rationale: "Representative evidence selected during extraction",
               timestamp: "2026-03-06T00:00:00.000Z",
+              discordUrl: "https://discord.com/channels/guild-1/thread-1/m-1",
               channelName: "projects",
               threadName: "launch-week"
             }
@@ -135,6 +137,8 @@ describe("writeReviewArtifacts", () => {
     const markdown = fs.readFileSync(path.join(tempDir, "projects", "launch-week.md"), "utf8");
     expect(markdown).toContain("# Launch Week");
     expect(markdown).toContain("## Evidence Excerpts");
+    expect(markdown).toContain("[Jump to Discord](https://discord.com/channels/guild-1/thread-1/m-1)");
+    expect(markdown).toContain("[Open in Discord](https://discord.com/channels/guild-1/thread-1)");
     expect(markdown).toContain("## Interesting Attachments");
     expect(markdown).toContain("poster.png");
     expect(markdown).toContain("## Review Notes");

@@ -14,6 +14,9 @@ function loadEvidenceRows(db, candidateId) {
         project_evidence.excerpt AS excerpt,
         project_evidence.rationale AS rationale,
         messages.timestamp AS timestamp,
+        channels.guild_id AS guildId,
+        messages.channel_id AS channelId,
+        messages.thread_id AS threadId,
         channels.name AS channelName,
         threads.name AS threadName
       FROM project_evidence
@@ -23,7 +26,11 @@ function loadEvidenceRows(db, candidateId) {
       WHERE project_evidence.project_candidate_id = ?
       ORDER BY messages.timestamp, project_evidence.message_id
     `)
-    .all(candidateId);
+    .all(candidateId)
+    .map((row) => ({
+      ...row,
+      discordUrl: `https://discord.com/channels/${row.guildId}/${row.threadId ?? row.channelId}/${row.messageId}`
+    }));
 }
 
 function loadProjectLinks(db, candidateId) {
@@ -51,6 +58,9 @@ function loadSourceUnits(db, unitIds) {
         analysis_units.unit_type AS unitType,
         analysis_units.start_time AS startTime,
         analysis_units.end_time AS endTime,
+        channels.guild_id AS guildId,
+        analysis_units.channel_id AS channelId,
+        analysis_units.thread_id AS threadId,
         channels.name AS channelName,
         threads.name AS threadName
       FROM analysis_units
@@ -59,7 +69,11 @@ function loadSourceUnits(db, unitIds) {
       WHERE analysis_units.id IN (${unitIds.map(() => "?").join(", ")})
       ORDER BY analysis_units.start_time, analysis_units.id
     `)
-    .all(...unitIds);
+    .all(...unitIds)
+    .map((row) => ({
+      ...row,
+      discordUrl: `https://discord.com/channels/${row.guildId}/${row.threadId ?? row.channelId}`
+    }));
 }
 
 function loadInterestingAttachmentsForSourceUnits(db, unitIds) {

@@ -83,6 +83,12 @@ describe("vision providers", () => {
     });
 
     expect(client.responses.parse).toHaveBeenCalledOnce();
+    const request = client.responses.parse.mock.calls[0][0];
+    const promptText = request.input[0].content[0].text;
+
+    expect(promptText).toContain("Your job is not to decide whether an image is cool");
+    expect(promptText).toContain("Prefer false negatives over false positives.");
+    expect(promptText).toContain("If the channel is mostly social, memes, or general chat");
     expect(result).toMatchObject({
       isInteresting: true,
       interestingScore: 0.91,
