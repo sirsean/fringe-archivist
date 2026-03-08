@@ -204,6 +204,100 @@ function AttachmentCard({ attachment }) {
   );
 }
 
+function ImageGridCard({ image, selected, onSelect }) {
+  function handleKeyDown(event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onSelect(image);
+    }
+  }
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`image-tile${selected ? ' is-selected' : ''}`}
+      onClick={() => onSelect(image)}
+      onKeyDown={handleKeyDown}
+    >
+      <div className="image-tile__media">
+        {image.imageUrl ? (
+          <img
+            src={image.imageUrl}
+            alt={image.filename}
+            loading="lazy"
+            decoding="async"
+            fetchPriority="low"
+          />
+        ) : (
+          <div className="image-tile__placeholder">No Preview</div>
+        )}
+      </div>
+      <div className="image-tile__body">
+        <strong>{image.filename}</strong>
+        <div className="image-tile__meta">score {image.interestingScore} · {image.artifactType ?? 'image'}</div>
+        <div className="image-tile__meta">#{image.channelName ?? 'unknown-channel'}</div>
+        <div className="image-tile__meta">{image.messageTimestamp ?? image.analyzedAt ?? 'timestamp unavailable'}</div>
+      </div>
+    </div>
+  );
+}
+
+function ImageDetailSidebar({ image }) {
+  if (!image) {
+    return <div className="empty-state">Select an image to inspect its model analysis.</div>;
+  }
+
+  return (
+    <aside className="panel image-sidebar">
+      <div className="section-heading">Selected Image</div>
+      <div className="button-row">
+        {image.imageUrl ? (
+          <a className="button" href={image.imageUrl} target="_blank" rel="noreferrer">
+            Open Image in New Tab
+          </a>
+        ) : null}
+      </div>
+      {image.imageUrl ? <img className="image-sidebar__preview" src={image.imageUrl} alt={image.filename} /> : null}
+      <div className="image-sidebar__title-row">
+        <h2>{image.filename}</h2>
+        <span className="status-pill">{image.artifactType ?? 'image'} · {image.interestingScore}</span>
+      </div>
+      <div className="microcopy">
+        #{image.channelName ?? 'unknown-channel'}
+        {image.threadName ? ` / ${image.threadName}` : ''}
+      </div>
+      <div className="microcopy">{image.messageTimestamp ?? image.analyzedAt ?? 'timestamp unavailable'}</div>
+
+      <section className="image-sidebar__section">
+        <div className="section-heading">Summary</div>
+        <p>{image.summary ?? 'No summary recorded.'}</p>
+      </section>
+
+      <section className="image-sidebar__section">
+        <div className="section-heading">Analysis</div>
+        <p>{image.rationale ?? 'No rationale recorded.'}</p>
+      </section>
+
+      {image.messageContentNormalized ? (
+        <section className="image-sidebar__section">
+          <div className="section-heading">Message Context</div>
+          <p>{image.messageContentNormalized}</p>
+        </section>
+      ) : null}
+
+      <section className="image-sidebar__section">
+        <div className="section-heading">Tags</div>
+        <div className="tag-row">
+          {(image.labels ?? []).map((label) => (
+            <span className="tag" key={label}>{label}</span>
+          ))}
+        </div>
+      </section>
+    </aside>
+  );
+}
+
 function ProjectDetail({ project, onStatusChange }) {
   const [note, setNote] = useState(project?.reviewNotes ?? '');
   const [saving, setSaving] = useState(false);
@@ -369,6 +463,7 @@ function ProjectBrowserPage({ status }) {
 function ImageGalleryPage() {
   const [images, setImages] = useState([]);
   const [mode, setMode] = useState('interesting');
+  const [selectedImageId, setSelectedImageId] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -377,9 +472,23 @@ function ImageGalleryPage() {
       .catch((fetchError) => setError(fetchError.message));
   }, [mode]);
 
+  useEffect(() => {
+    if (images.length === 0) {
+      setSelectedImageId(null);
+      return;
+    }
+
+    if (!images.some((image) => `${image.messageId}:${image.attachmentId}` === selectedImageId)) {
+      setSelectedImageId(`${images[0].messageId}:${images[0].attachmentId}`);
+    }
+  }, [images, selectedImageId]);
+
   if (error) {
     return <div className="empty-state">{error}</div>;
   }
+
+  const selectedImage =
+    images.find((image) => `${image.messageId}:${image.attachmentId}` === selectedImageId) ?? null;
 
   return (
     <div className="page-grid">
@@ -397,11 +506,28 @@ function ImageGalleryPage() {
           </button>
         </div>
       </section>
-      <section className="attachment-grid attachment-grid--gallery">
-        {images.map((image) => (
-          <AttachmentCard key={`${image.messageId}:${image.attachmentId}`} attachment={image} />
-        ))}
-      </section>
+      <div className="image-browser-layout">
+        <section className="panel image-browser-grid">
+          <div className="image-browser-grid__header">
+            <div className="section-heading">Image Grid</div>
+            <div className="microcopy">{images.length} images loaded</div>
+          </div>
+          <div className="image-browser-grid__tiles">
+            {images.map((image) => {
+              const imageId = `${image.messageId}:${image.attachmentId}`;
+              return (
+                <ImageGridCard
+                  key={imageId}
+                  image={image}
+                  selected={imageId === selectedImageId}
+                  onSelect={() => setSelectedImageId(imageId)}
+                />
+              );
+            })}
+          </div>
+        </section>
+        <ImageDetailSidebar image={selectedImage} />
+      </div>
     </div>
   );
 }
