@@ -21,6 +21,8 @@ const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store"
 };
+const DEFAULT_PROJECT_PAGE_SIZE = 50;
+const MAX_PROJECT_PAGE_SIZE = 100;
 
 function sendJson(response, statusCode, payload) {
   response.writeHead(statusCode, {
@@ -66,6 +68,16 @@ function parseRequestBody(request) {
 
     request.on("error", reject);
   });
+}
+
+function parsePositiveInteger(value, fallback) {
+  const parsed = Number.parseInt(value ?? "", 10);
+
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return fallback;
+  }
+
+  return parsed;
 }
 
 function inferContentType(filePath) {
@@ -177,8 +189,18 @@ function createReviewWebHandler(config, options = {}) {
 
       if (requestUrl.pathname === "/api/projects") {
         const status = requestUrl.searchParams.get("status") ?? "pending";
+        const page = parsePositiveInteger(requestUrl.searchParams.get("page"), 1);
+        const pageSize = Math.min(
+          parsePositiveInteger(requestUrl.searchParams.get("pageSize"), DEFAULT_PROJECT_PAGE_SIZE),
+          MAX_PROJECT_PAGE_SIZE
+        );
+
         sendJson(response, 200, {
-          projects: loadProjectListForReview(db, { status })
+          ...loadProjectListForReview(db, {
+            status,
+            page,
+            pageSize
+          })
         });
         return;
       }

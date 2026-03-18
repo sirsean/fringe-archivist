@@ -1,1 +1,1 @@
-export const ATTACHMENT_VISION_PROMPT_VERSION = "2026-03-07.vision-v2";
+export const ATTACHMENT_VISION_PROMPT_VERSION = "2026-03-12.vision-v3";

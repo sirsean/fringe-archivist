@@ -249,6 +249,22 @@ img { display: block; max-width: 100%; }
   padding-right: 4px;
 }
 
+.pagination-bar {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid rgba(239, 227, 207, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pagination-bar__label {
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 .panel--browser-list {
   display: flex;
   flex-direction: column;

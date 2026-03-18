@@ -7,8 +7,11 @@ import {
   Route,
   Routes,
   useNavigate,
-  useParams
+  useParams,
+  useSearchParams
 } from 'react-router-dom';
+
+const PROJECTS_PAGE_SIZE = 50;
 
 async function fetchJson(url, options) {
   const response = await fetch(url, {
@@ -137,7 +140,11 @@ function StatusPage() {
   );
 }
 
-function ProjectList({ projects, selectedProjectId, onSelect }) {
+function ProjectList({ loading, projects, selectedProjectId, onSelect }) {
+  if (loading && projects.length === 0) {
+    return <div className="empty-state">Loading projects…</div>;
+  }
+
   if (projects.length === 0) {
     return <div className="empty-state">No projects in this view yet.</div>;
   }
@@ -161,6 +168,46 @@ function ProjectList({ projects, selectedProjectId, onSelect }) {
           </div>
         </button>
       ))}
+    </div>
+  );
+}
+
+function PaginationControls({ pagination, disabled, onPageChange }) {
+  const { page, pageSize, totalCount, totalPages } = pagination;
+
+  if (totalCount === 0) {
+    return null;
+  }
+
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(totalCount, page * pageSize);
+
+  return (
+    <div className="pagination-bar">
+      <div className="microcopy">
+        Showing {start.toLocaleString()}-{end.toLocaleString()} of {totalCount.toLocaleString()}
+      </div>
+      <div className="button-row">
+        <button
+          type="button"
+          className="button"
+          disabled={disabled || page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
+          Previous
+        </button>
+        <span className="pagination-bar__label">
+          Page {page.toLocaleString()} of {Math.max(totalPages, 1).toLocaleString()}
+        </span>
+        <button
+          type="button"
+          className="button"
+          disabled={disabled || page >= totalPages}
+          onClick={() => onPageChange(page + 1)}
+        >
+          Next
+        </button>
+      </div>
     </div>
   );
 }
@@ -405,34 +452,67 @@ function ProjectDetail({ project, onStatusChange }) {
 function ProjectBrowserPage({ status }) {
   const navigate = useNavigate();
   const params = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
   const selectedProjectId = params.projectId ? decodeURIComponent(params.projectId) : null;
+  const currentPage = Math.max(Number.parseInt(searchParams.get('page') ?? '1', 10) || 1, 1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    pageSize: PROJECTS_PAGE_SIZE,
+    totalCount: 0,
+    totalPages: 0
+  });
 
-  async function loadProjectsAndSelection() {
-    const payload = await fetchJson(`/api/projects?status=${encodeURIComponent(status)}`);
-    setProjects(payload.projects);
+  async function loadProjectsAndSelection(options = {}) {
+    const { preferVisibleSelection = false } = options;
+    setLoading(true);
+    setError(null);
 
-    const selectedStillVisible = payload.projects.some((project) => project.id === selectedProjectId);
-    const defaultProjectId = selectedStillVisible ? selectedProjectId : payload.projects[0]?.id ?? null;
+    try {
+      const payload = await fetchJson(
+        `/api/projects?status=${encodeURIComponent(status)}&page=${currentPage}&pageSize=${PROJECTS_PAGE_SIZE}`
+      );
 
-    if (!defaultProjectId) {
-      setSelectedProject(null);
-      return;
-    }
+      setProjects(payload.projects);
+      setPagination(payload.pagination);
 
-    const detail = await fetchJson(`/api/projects/${encodeURIComponent(defaultProjectId)}`);
-    setSelectedProject(detail.project);
+      if (payload.pagination.page !== currentPage) {
+        const nextSearchParams = new URLSearchParams(searchParams);
+        nextSearchParams.set('page', String(payload.pagination.page));
+        setSearchParams(nextSearchParams, { replace: true });
+      }
 
-    if (!selectedProjectId) {
-      navigate(`/${status}/${encodeURIComponent(defaultProjectId)}`, { replace: true });
+      const selectedStillVisible = payload.projects.some((project) => project.id === selectedProjectId);
+      const detailProjectId =
+        selectedProjectId && (!preferVisibleSelection || selectedStillVisible)
+          ? selectedProjectId
+          : payload.projects[0]?.id ?? null;
+
+      if (!detailProjectId) {
+        setSelectedProject(null);
+        if (selectedProjectId) {
+          navigate(`/${status}?page=${payload.pagination.page}`, { replace: true });
+        }
+        return;
+      }
+
+      const detail = await fetchJson(`/api/projects/${encodeURIComponent(detailProjectId)}`);
+      setSelectedProject(detail.project);
+
+      if (!selectedProjectId || detailProjectId !== selectedProjectId) {
+        navigate(`/${status}/${encodeURIComponent(detailProjectId)}?page=${payload.pagination.page}`, { replace: true });
+      }
+    } finally {
+      setLoading(false);
     }
   }
 
   useEffect(() => {
     loadProjectsAndSelection().catch((fetchError) => setError(fetchError.message));
-  }, [status, selectedProjectId]);
+  }, [status, selectedProjectId, currentPage]);
 
   const title = useMemo(() => {
     if (status === 'approved') return 'Approved Projects';
@@ -442,7 +522,11 @@ function ProjectBrowserPage({ status }) {
   }, [status]);
 
   async function selectProject(projectId) {
-    navigate(`/${status}/${encodeURIComponent(projectId)}`);
+    navigate(`/${status}/${encodeURIComponent(projectId)}?page=${pagination.page}`);
+  }
+
+  function changePage(page) {
+    navigate(`/${status}?page=${page}`);
   }
 
   if (error) {
@@ -453,9 +537,18 @@ function ProjectBrowserPage({ status }) {
     <div className="browser-layout">
       <section className="panel panel--browser-list">
         <div className="section-heading">{title}</div>
-        <ProjectList projects={projects} selectedProjectId={selectedProjectId} onSelect={selectProject} />
+        <PaginationControls pagination={pagination} disabled={loading} onPageChange={changePage} />
+        <ProjectList
+          loading={loading}
+          projects={projects}
+          selectedProjectId={selectedProjectId}
+          onSelect={selectProject}
+        />
       </section>
-      <ProjectDetail project={selectedProject} onStatusChange={loadProjectsAndSelection} />
+      <ProjectDetail
+        project={selectedProject}
+        onStatusChange={() => loadProjectsAndSelection({ preferVisibleSelection: true })}
+      />
     </div>
   );
 }

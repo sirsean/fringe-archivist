@@ -1,6 +1,6 @@
 import { loadAttachmentVisionScores } from "./attachment-store.js";
-import { loadProjectsForExport } from "./review-export-store.js";
-import { listProjectCandidates } from "./review-store.js";
+import { loadProjectForExportById } from "./review-export-store.js";
+import { countProjectCandidates, listProjectCandidates } from "./review-store.js";
 
 function loadSingleValue(db, sql, params = {}) {
   return db.prepare(sql).get(params).value;
@@ -124,12 +124,31 @@ export function loadReviewDashboard(db) {
 }
 
 export function loadProjectListForReview(db, options = {}) {
-  return listProjectCandidates(db, { status: options.status ?? "pending" });
+  const status = options.status ?? "pending";
+  const pageSize = Math.min(Math.max(options.pageSize ?? 50, 1), 100);
+  const requestedPage = Math.max(options.page ?? 1, 1);
+  const totalCount = countProjectCandidates(db, { status });
+  const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+  const page = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * pageSize;
+
+  return {
+    projects: listProjectCandidates(db, {
+      status,
+      limit: pageSize,
+      offset
+    }),
+    pagination: {
+      page,
+      pageSize,
+      totalCount,
+      totalPages
+    }
+  };
 }
 
 export function loadProjectDetailForReview(db, projectId) {
-  const project = loadProjectsForExport(db, { mode: "all" }).find((candidate) => candidate.id === projectId);
-  return project ?? null;
+  return loadProjectForExportById(db, projectId);
 }
 
 export function loadAttachmentGallery(db, options = {}) {

@@ -6,6 +6,29 @@ function parseJson(text, fallback) {
   }
 }
 
+function mapProjectRow(db, row) {
+  if (!row) {
+    return null;
+  }
+
+  const sourceUnitIds = parseJson(row.sourceUnitIdsJson, []);
+
+  return {
+    ...row,
+    sourceUnitIds,
+    alternateNames: parseJson(row.alternateNamesJson, []),
+    categories: parseJson(row.categoriesJson, []),
+    people: parseJson(row.peopleJson, []),
+    timelineEvents: parseJson(row.timelineEventsJson, []),
+    reviewNotes: row.reviewNotes ?? null,
+    reviewedAt: row.reviewedAt ?? null,
+    evidence: loadEvidenceRows(db, row.id),
+    links: loadProjectLinks(db, row.id),
+    sourceUnits: loadSourceUnits(db, sourceUnitIds),
+    interestingAttachments: loadInterestingAttachmentsForSourceUnits(db, sourceUnitIds)
+  };
+}
+
 function loadEvidenceRows(db, candidateId) {
   return db
     .prepare(`
@@ -165,22 +188,32 @@ export function loadProjectsForExport(db, options = {}) {
     `)
     .all(...(statuses ?? []));
 
-  return rows.map((row) => {
-    const sourceUnitIds = parseJson(row.sourceUnitIdsJson, []);
+  return rows.map((row) => mapProjectRow(db, row));
+}
 
-    return {
-      ...row,
-      sourceUnitIds,
-      alternateNames: parseJson(row.alternateNamesJson, []),
-      categories: parseJson(row.categoriesJson, []),
-      people: parseJson(row.peopleJson, []),
-      timelineEvents: parseJson(row.timelineEventsJson, []),
-      reviewNotes: row.reviewNotes ?? null,
-      reviewedAt: row.reviewedAt ?? null,
-      evidence: loadEvidenceRows(db, row.id),
-      links: loadProjectLinks(db, row.id),
-      sourceUnits: loadSourceUnits(db, sourceUnitIds),
-      interestingAttachments: loadInterestingAttachmentsForSourceUnits(db, sourceUnitIds)
-    };
-  });
+export function loadProjectForExportById(db, projectId) {
+  const row = db
+    .prepare(`
+      SELECT
+        id,
+        canonical_name AS canonicalName,
+        summary,
+        first_seen_at AS firstSeenAt,
+        last_seen_at AS lastSeenAt,
+        confidence,
+        status,
+        source_unit_ids_json AS sourceUnitIdsJson,
+        alternate_names_json AS alternateNamesJson,
+        categories_json AS categoriesJson,
+        people_json AS peopleJson,
+        timeline_events_json AS timelineEventsJson,
+        notes,
+        review_notes AS reviewNotes,
+        reviewed_at AS reviewedAt
+      FROM project_candidates
+      WHERE id = ?
+    `)
+    .get(projectId);
+
+  return mapProjectRow(db, row);
 }

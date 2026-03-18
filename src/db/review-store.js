@@ -1,6 +1,28 @@
+function buildStatusFilter(status) {
+  return status === "all"
+    ? {
+        whereClause: "",
+        parameters: []
+      }
+    : {
+        whereClause: "WHERE status = ?",
+        parameters: [status]
+      };
+}
+
+export function countProjectCandidates(db, options = {}) {
+  const status = options.status ?? "pending";
+  const { whereClause, parameters } = buildStatusFilter(status);
+
+  return db.prepare(`SELECT count(*) AS count FROM project_candidates ${whereClause}`).get(...parameters).count;
+}
+
 export function listProjectCandidates(db, options = {}) {
   const status = options.status ?? "pending";
-  const whereClause = status === "all" ? "" : "WHERE status = ?";
+  const limit = Number.isInteger(options.limit) ? options.limit : null;
+  const offset = Number.isInteger(options.offset) ? options.offset : 0;
+  const { whereClause, parameters } = buildStatusFilter(status);
+  const limitClause = limit === null ? "" : "LIMIT ? OFFSET ?";
 
   return db
     .prepare(`
@@ -18,8 +40,9 @@ export function listProjectCandidates(db, options = {}) {
       FROM project_candidates
       ${whereClause}
       ORDER BY confidence DESC, first_seen_at, id
+      ${limitClause}
     `)
-    .all(...(status === "all" ? [] : [status]))
+    .all(...parameters, ...(limit === null ? [] : [limit, offset]))
     .map((row) => ({
       ...row,
       categories: row.categoriesJson ? JSON.parse(row.categoriesJson) : [],

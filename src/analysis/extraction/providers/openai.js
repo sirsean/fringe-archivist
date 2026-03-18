@@ -7,8 +7,9 @@ import { sleep } from "../../../shared/sleep.js";
 
 const MAX_RETRIES = 4;
 const BASE_DELAY_MS = 750;
+const MAX_CONSISTENCY_REPAIRS = 1;
 
-const openAIExtractedProjectSchema = z.object({
+const openAIExtractedProjectDraftSchema = z.object({
   isProject: z.boolean(),
   projectName: z.string().min(1).nullable(),
   alternateNames: z.array(z.string().min(1)).default([]),
@@ -84,43 +85,60 @@ function compactInterestingAttachments(attachments) {
   }));
 }
 
+function serializeUnit(unit) {
+  return {
+    id: unit.id,
+    unitType: unit.unitType,
+    channelName: unit.channelName,
+    threadName: unit.threadName,
+    startTime: unit.startTime,
+    endTime: unit.endTime,
+    messageCount: unit.messageCount,
+    authorCount: unit.authorCount,
+    linkCount: unit.linkCount,
+    attachmentCount: unit.attachmentCount,
+    reactionScore: unit.reactionScore,
+    daysSpanned: unit.daysSpanned,
+    heuristicScore: unit.heuristicScore,
+    interestingAttachmentCount: unit.interestingAttachmentCount,
+    interestingAttachmentLabels: unit.interestingAttachmentLabels,
+    topTerms: unit.topTerms,
+    people: unit.people,
+    links: unit.links,
+    interestingAttachments: compactInterestingAttachments(unit.interestingAttachments ?? []),
+    representativeMessages: compactMessages(unit.representativeMessages)
+  };
+}
+
 function buildPrompt(unit) {
   return [
     "Extract a concrete project record from this Discord analysis unit.",
     "Rules:",
     "- Prefer precision over recall.",
     "- If the unit is not a real project, set isProject to false.",
+    "- If you cannot identify a grounded project name from the evidence, set isProject to false.",
+    "- Never return isProject=true with a blank or null projectName or summary.",
     "- Do not invent names, people, dates, or artifacts.",
     "- Evidence message ids must come from representativeMessages only.",
     "- Keep the summary concise and factual.",
     "",
     "Unit:",
-    JSON.stringify(
-      {
-        id: unit.id,
-        unitType: unit.unitType,
-        channelName: unit.channelName,
-        threadName: unit.threadName,
-        startTime: unit.startTime,
-        endTime: unit.endTime,
-        messageCount: unit.messageCount,
-        authorCount: unit.authorCount,
-        linkCount: unit.linkCount,
-        attachmentCount: unit.attachmentCount,
-        reactionScore: unit.reactionScore,
-        daysSpanned: unit.daysSpanned,
-        heuristicScore: unit.heuristicScore,
-        interestingAttachmentCount: unit.interestingAttachmentCount,
-        interestingAttachmentLabels: unit.interestingAttachmentLabels,
-        topTerms: unit.topTerms,
-        people: unit.people,
-        links: unit.links,
-        interestingAttachments: compactInterestingAttachments(unit.interestingAttachments ?? []),
-        representativeMessages: compactMessages(unit.representativeMessages)
-      },
-      null,
-      2
-    )
+    JSON.stringify(serializeUnit(unit), null, 2)
+  ].join("\n");
+}
+
+function buildConsistencyRepairPrompt(unit, payload) {
+  return [
+    "Your previous extraction output for this Discord analysis unit was invalid.",
+    "If isProject is true, both projectName and summary must be non-empty and grounded in the evidence.",
+    "If the evidence is insufficient to name the project confidently, set isProject to false.",
+    "Do not invent a project name just to satisfy the schema.",
+    "",
+    "Previous invalid output:",
+    JSON.stringify(payload, null, 2),
+    "",
+    "Return a corrected extraction for this unit:",
+    JSON.stringify(serializeUnit(unit), null, 2)
   ].join("\n");
 }
 
@@ -165,11 +183,25 @@ function normalizeParsedProject(payload) {
     }
   });
 
+  if (payload.isProject === false) {
+    return {
+      ...payload,
+      projectName: null,
+      summary: null,
+      artifacts,
+      timelineEvents
+    };
+  }
+
   return {
     ...payload,
     artifacts,
     timelineEvents
   };
+}
+
+function needsConsistencyRepair(payload) {
+  return payload.isProject === true && (!payload.projectName || !payload.summary);
 }
 
 async function withRetries(operation, logger) {
@@ -196,6 +228,45 @@ async function withRetries(operation, logger) {
   throw lastError;
 }
 
+async function requestParsedDraft(client, model, prompt, logger) {
+  const response = await withRetries(
+    () =>
+      client.responses.parse({
+        model,
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: "You extract structured project candidates from Discord history."
+              }
+            ]
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: prompt
+              }
+            ]
+          }
+        ],
+        text: {
+          format: zodTextFormat(openAIExtractedProjectDraftSchema, "discord_project_extraction")
+        }
+      }),
+    logger
+  );
+
+  if (!response.output_parsed) {
+    throw new Error("OpenAI response did not contain parsed structured output");
+  }
+
+  return response.output_parsed;
+}
+
 export function createOpenAIExtractionProvider(options) {
   const model = options.model ?? "gpt-4o-mini";
   const client =
@@ -217,42 +288,20 @@ export function createOpenAIExtractionProvider(options) {
       };
     },
     async extract(unit) {
-      const response = await withRetries(
-        () =>
-          client.responses.parse({
-            model,
-            input: [
-              {
-                role: "system",
-                content: [
-                  {
-                    type: "input_text",
-                    text: "You extract structured project candidates from Discord history."
-                  }
-                ]
-              },
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "input_text",
-                    text: buildPrompt(unit)
-                  }
-                ]
-              }
-            ],
-            text: {
-              format: zodTextFormat(openAIExtractedProjectSchema, "discord_project_extraction")
-            }
-          }),
-        options.logger
+      let parsedProject = normalizeParsedProject(
+        await requestParsedDraft(client, model, buildPrompt(unit), options.logger)
       );
 
-      if (!response.output_parsed) {
-        throw new Error("OpenAI response did not contain parsed structured output");
+      for (let attempt = 0; attempt < MAX_CONSISTENCY_REPAIRS && needsConsistencyRepair(parsedProject); attempt += 1) {
+        options.logger?.warn(
+          `OpenAI extraction for ${unit.id} returned isProject=true without a grounded name or summary; requesting corrected output`
+        );
+        parsedProject = normalizeParsedProject(
+          await requestParsedDraft(client, model, buildConsistencyRepairPrompt(unit, parsedProject), options.logger)
+        );
       }
 
-      return validateExtractedProject(normalizeParsedProject(response.output_parsed));
+      return validateExtractedProject(parsedProject);
     }
   };
 }

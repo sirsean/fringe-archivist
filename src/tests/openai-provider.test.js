@@ -137,4 +137,100 @@ describe("createOpenAIExtractionProvider", () => {
     expect(client.responses.parse).toHaveBeenCalledTimes(2);
     expect(result.projectName).toBe("Launch Week");
   });
+
+  it("repairs inconsistent project outputs before validation fails", async () => {
+    const client = {
+      responses: {
+        parse: vi
+          .fn()
+          .mockResolvedValueOnce({
+            output_parsed: {
+              isProject: true,
+              projectName: null,
+              alternateNames: [],
+              summary: "A sci-fi art update with a background planet iteration.",
+              categories: ["art"],
+              people: ["Alice"],
+              artifacts: [],
+              timelineEvents: [],
+              evidenceMessageIds: ["m-1"],
+              confidence: 0.54,
+              notes: null
+            }
+          })
+          .mockResolvedValueOnce({
+            output_parsed: {
+              isProject: false,
+              projectName: null,
+              alternateNames: [],
+              summary: null,
+              categories: [],
+              people: [],
+              artifacts: [],
+              timelineEvents: [],
+              evidenceMessageIds: [],
+              confidence: 0.21,
+              notes: "Evidence is insufficient to name a concrete project."
+            }
+          })
+      }
+    };
+
+    const warn = vi.fn();
+    const provider = createOpenAIExtractionProvider({
+      apiKey: "test-key",
+      model: "gpt-5-mini",
+      client,
+      logger: { warn }
+    });
+
+    const result = await provider.extract(buildUnit());
+
+    expect(client.responses.parse).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(
+      "OpenAI extraction for thread:thread-1 returned isProject=true without a grounded name or summary; requesting corrected output"
+    );
+    expect(result).toMatchObject({
+      isProject: false,
+      projectName: null,
+      summary: null
+    });
+  });
+
+  it("normalizes stray summary fields when the model says isProject is false", async () => {
+    const client = {
+      responses: {
+        parse: vi.fn().mockResolvedValue({
+          output_parsed: {
+            isProject: false,
+            projectName: "Should Be Ignored",
+            alternateNames: [],
+            summary: "This should not survive normalization.",
+            categories: [],
+            people: [],
+            artifacts: [],
+            timelineEvents: [],
+            evidenceMessageIds: [],
+            confidence: 0.19,
+            notes: "Insufficient evidence."
+          }
+        })
+      }
+    };
+
+    const provider = createOpenAIExtractionProvider({
+      apiKey: "test-key",
+      model: "gpt-5-mini",
+      client
+    });
+
+    const result = await provider.extract(buildUnit());
+
+    expect(result).toMatchObject({
+      isProject: false,
+      projectName: null,
+      summary: null,
+      notes: "Insufficient evidence."
+    });
+  });
 });
