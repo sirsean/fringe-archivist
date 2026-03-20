@@ -13,6 +13,7 @@ import { runExtractionSmokeTest } from "./commands/extraction-smoke-test.js";
 import { runAttachmentsFetch } from "./commands/attachments-fetch.js";
 import { runAttachmentsScore } from "./commands/attachments-score.js";
 import { runExportMarkdown } from "./commands/export-markdown.js";
+import { runExportNotion } from "./commands/export-notion.js";
 import { runReviewList } from "./commands/review-list.js";
 import { runReviewApprove } from "./commands/review-approve.js";
 import { runReviewReject } from "./commands/review-reject.js";
@@ -20,13 +21,6 @@ import { runReviewWeb } from "./commands/review-web.js";
 import { createLogger } from "../shared/logger.js";
 
 const logger = createLogger({ name: "cli" });
-
-function notImplemented(commandName) {
-  return async () => {
-    logger.warn(`${commandName} is not implemented yet.`);
-    process.exitCode = 1;
-  };
-}
 
 const program = new Command();
 
@@ -101,8 +95,10 @@ program
 
 program
   .command("export:notion")
-  .description("Export approved project records to Notion")
-  .action(notImplemented("export:notion"));
+  .description("Export project records to Notion")
+  .option("--status <status>", "pending|approved|rejected|reviewed|all", "pending")
+  .option("--limit <count>", "Maximum number of projects to export", (value) => Number.parseInt(value, 10))
+  .action(runExportNotion);
 
 program
   .command("review:list")

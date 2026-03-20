@@ -111,6 +111,7 @@ function loadInterestingAttachmentsForSourceUnits(db, unitIds) {
         attachment_vision_scores.message_id AS messageId,
         attachment_vision_scores.attachment_id AS attachmentId,
         message_attachments.filename AS filename,
+        message_attachments.content_type AS contentType,
         message_attachments.url AS sourceUrl,
         attachment_blobs.storage_path AS storagePath,
         attachment_vision_scores.artifact_type AS artifactType,

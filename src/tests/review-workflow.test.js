@@ -76,6 +76,7 @@ describe("review workflow", () => {
     expect(approved).toHaveLength(2);
     expect(approved[0].reviewNotes).toBe("Looks solid");
     expect(approved[0].reviewedAt).toBeTruthy();
+    expect(listProjectCandidates(db, { status: "reviewed" })).toHaveLength(2);
   });
 
   it("supports paginated candidate listings", () => {

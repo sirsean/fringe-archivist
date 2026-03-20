@@ -1,13 +1,22 @@
 function buildStatusFilter(status) {
-  return status === "all"
-    ? {
-        whereClause: "",
-        parameters: []
-      }
-    : {
-        whereClause: "WHERE status = ?",
-        parameters: [status]
-      };
+  if (status === "all") {
+    return {
+      whereClause: "",
+      parameters: []
+    };
+  }
+
+  if (status === "reviewed") {
+    return {
+      whereClause: "WHERE status IN (?, ?)",
+      parameters: ["approved", "rejected"]
+    };
+  }
+
+  return {
+    whereClause: "WHERE status = ?",
+    parameters: [status]
+  };
 }
 
 export function countProjectCandidates(db, options = {}) {
